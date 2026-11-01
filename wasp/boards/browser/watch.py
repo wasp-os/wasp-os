@@ -122,9 +122,9 @@ class HRS:
         pass
 
     def read_hrs(self):
-        # Sampled at 24 Hz
+        # Sampled at 8 Hz, by the Heart app
         self._t += 1
-        return int(9000 + 40 * math.sin(2 * math.pi * 66 / 60 * self._t / 24))
+        return int(9000 + 40 * math.sin(2 * math.pi * 66 / 60 * self._t / 8))
 
     def read_als(self):
         return 100
