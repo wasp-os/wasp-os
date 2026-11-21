@@ -50,6 +50,9 @@ class SettingsApp():
         wasp.system.request_event(wasp.EventMask.TOUCH)
         wasp.system.request_event(wasp.EventMask.SWIPE_UPDOWN)
 
+    def background(self):
+        wasp.system.save_settings()
+
     def touch(self, event):
         if self._current_setting == 'Brightness':
             self._slider.touch(event)
