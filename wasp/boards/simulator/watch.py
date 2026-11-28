@@ -20,6 +20,9 @@ import draw565
 import os
 import warnings
 
+import paths
+paths.enter_flash()
+
 from machine import I2C
 from machine import Pin
 from machine import SPI

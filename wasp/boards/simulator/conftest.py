@@ -1,20 +1,28 @@
 import glob
 import importlib
 import inspect
+import os
 import pytest
 import pprint
 import json
+
+from paths import ROOT
+
+def _modules(pattern, prefix):
+    """The module names of the files matching pattern under ROOT."""
+    names = []
+    for g in glob.glob(os.path.join(ROOT, pattern)):
+        rel = os.path.relpath(g, ROOT)[len(prefix):-3]
+        names.append(rel.replace(os.sep, '.'))
+    return names
 
 def discover_app_constructors():
     apps = []
     appClasses = []
 
-    globs_system = glob.glob('wasp/apps/system/*.py')
-    names_system = [ g[5:-3].replace('/', '.') for g in globs_system ]
-    globs_user = glob.glob('apps/*.py')
-    names_user = [ g[:-3].replace('/', '.') for g in globs_user ]
-    globs_watchface = glob.glob('watch_faces/*.py')
-    names_watchface = [ g[:-3].replace('/', '.') for g in globs_watchface ]
+    names_system = _modules('wasp/apps/system/*.py', 'wasp/')
+    names_user = _modules('apps/*.py', '')
+    names_watchface = _modules('watch_faces/*.py', '')
     modules = [ importlib.import_module(n) for n in names_system + names_user + names_watchface ]
 
     for m in modules:

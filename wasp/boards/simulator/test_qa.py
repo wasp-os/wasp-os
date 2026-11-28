@@ -4,6 +4,8 @@ import importlib
 import os
 from PIL import Image
 
+from paths import ROOT
+
 EXCLUDE = ('NotificationApp', 'PagerApp', 'TemplateApp', 'FacesApp', 'ReadMeApp')
 
 def test_screenshot(constructor):
@@ -21,7 +23,7 @@ def test_screenshot(constructor):
     #
     # Press 's' in the simulator to capture a screenshot that meets these
     # requirements.
-    with Image.open(fname) as screenshot:
+    with Image.open(os.path.join(ROOT, fname)) as screenshot:
         assert screenshot.width == 358
         assert screenshot.height == 406
 
@@ -31,7 +33,7 @@ def test_README(constructor):
 
     fname = f'res/screenshots/{constructor.__name__}.png'.replace(' ', '')
 
-    with open('README.rst') as f:
+    with open(os.path.join(ROOT, 'README.rst')) as f:
         readme = f.readlines()
 
     # Get the offset (or offsets) of that fname within the file
@@ -61,9 +63,9 @@ def test_app_library(constructor):
     if f'{constructor.__name__}' in EXCLUDE or f'{constructor.__module__}'.startswith('apps.user.'):
         return
 
-    with open('docs/apps.rst') as f:
+    with open(os.path.join(ROOT, 'docs', 'apps.rst')) as f:
         appdoc = f.read()
-    with open('docs/wasp.rst') as f:
+    with open(os.path.join(ROOT, 'docs', 'wasp.rst')) as f:
         waspdoc = f.read()
 
     # Every application must be listed in the Application Library
