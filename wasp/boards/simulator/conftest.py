@@ -6,7 +6,11 @@ import pytest
 import pprint
 import json
 
-from paths import ROOT
+from paths import ROOT, FLASH
+
+# Start from the default settings, not those an earlier run saved
+if os.path.exists(os.path.join(FLASH, 'settings.json')):
+    os.remove(os.path.join(FLASH, 'settings.json'))
 
 def _modules(pattern, prefix):
     """The module names of the files matching pattern under ROOT."""
