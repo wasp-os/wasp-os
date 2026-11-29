@@ -28,7 +28,7 @@ clean :
 		micropython/mpy-cross/build \
 		micropython/ports/nrf/build-$(BOARD)-s132 \
 		apps/*.mpy \
-		build-$(BOARD) \
+		build-$(BOARD) build-sim \
 		wasp/boards/$(BOARD)/watch.py \
 		wasp/apps/user \
 		wasp/boards/manifest_user_apps.py \

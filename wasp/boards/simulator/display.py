@@ -6,12 +6,14 @@
 import warnings
 warnings.simplefilter("ignore", lineno=58)
 
+import os
 import sys
 import sdl2
 import sdl2.ext
 import numpy as np
 from PIL import Image
 import wasp
+import paths
 
 DISPOFF = 0x28
 DISPON = 0x29
@@ -23,7 +25,7 @@ WIDTH = 240
 HEIGHT = 240
 
 SKIN = {
-    'fname' : 'res/simulator_skin.png',
+    'fname' : os.path.join(paths.ROOT, 'res', 'simulator_skin.png'),
     'size' : (337, 427),
     'button_profile' : 9,
     'offset' : (53, 93)
@@ -308,7 +310,8 @@ def tick(pins):
             i2c_cst816s_sim.handle_mousebuttonup(event.button, pins)
         elif event.type == sdl2.SDL_KEYDOWN:
             if event.key.keysym.sym == sdl2.SDLK_s:
-                fname = f'res/{wasp.system.app.NAME}App.png'.replace(' ', '')
+                fname = os.path.join(paths.ROOT, 'res',
+                        f'{wasp.system.app.NAME}App.png'.replace(' ', ''))
                 save_image(windowsurface, fname)
                 print(f'Saved: {fname}')
             elif event.key.keysym.sym == sdl2.SDLK_TAB:

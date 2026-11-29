@@ -70,7 +70,7 @@ class MorseApp():
 
     def foreground(self):
         try:
-            f = open("Morse.txt", "r")
+            f = open("morse.txt", "r")
             text = "".join(f.readlines()).replace("\n", "%").replace("%%", "%")
             f.close()
             text = text.split("%")
@@ -86,7 +86,7 @@ class MorseApp():
 
     def background(self):
         text = "%".join(self.text)
-        f = open("Morse.txt", "w")
+        f = open("morse.txt", "w")
         for line in text:
             f.write(line)
         f.close()

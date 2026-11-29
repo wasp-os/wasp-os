@@ -279,6 +279,11 @@ have been added to the launcher and you will be able to select in the simulator
 by swiping or using the Arrow keys to bring up the launcher and then clicking
 on your application.
 
+The simulator runs in ``build-sim/flash``, which stands in for the watch's
+``/flash`` file system: the files that applications read and write by
+relative name, such as the alarms, the step logs and the gallery's images,
+live there.
+
 The application can also be registered automatically when you load the
 simulator if you add it to ``wasp/boards/simulator/main.py``. Try adding lines
 5 and 6 from the above example into this file (between ``import wasp`` and
