@@ -124,14 +124,14 @@ Fetch the submodules and the Nordic SoftDevice (the Bluetooth stack) once:
    make submodules
    make softdevice
 
-Then build everything for the PineTime, the only board this branch
-currently builds for (see :ref:`Device Support`):
+Then build everything for the PineTime, or with ``BOARD=p8`` for the
+Colmi P8 (see :ref:`Device Support`):
 
 .. code-block:: sh
 
     uv run make -j `nproc` BOARD=pinetime all
 
-The output is stored in ``build-pinetime/``:
+The output is stored in ``build-pinetime/`` (or ``build-p8/``):
 
 * ``micropython.zip``: the main OS image, installed over the air (see
   :ref:`wasptool for GNU/Linux`)
@@ -343,12 +343,6 @@ DaFlasher for Android can be used to install both the
 :ref:`wasp-bootloader<Bootloader DaFlasher>` and the
 :ref:`main OS image<Main OS DaFlasher>`. No tools or disassembly is
 required.
-
-.. note::
-
-    The P8 is not currently built: it has no board definition for upstream
-    MicroPython yet (the PineTime's in ``wasp/boards/pinetime/micropython``
-    is the model to follow). Older releases support it.
 
 Senbono K9
 ~~~~~~~~~~

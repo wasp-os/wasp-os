@@ -44,9 +44,11 @@
 // timer_init0() uninitialises TIMER4 moments after MICROPY_BOARD_EARLY_INIT,
 // so that interrupt never ran.)
 
+// The button, active high, and the pin to drive high to read it, or -1:
+// from the board's mpconfigboard.h
 #ifndef WASP_WDT_BUTTON
-#define WASP_WDT_BUTTON      (13)   // PineTime: active high
-#define WASP_WDT_BUTTON_EN   (15)   // must be driven high to read the button
+#define WASP_WDT_BUTTON      (13)   // PineTime
+#define WASP_WDT_BUTTON_EN   (15)
 #endif
 
 #define WASP_WDT_GRACE_MS    (5000)
@@ -191,8 +193,10 @@ void wasp_early_init(void) {
     nrf_gpio_cfg_output(23); nrf_gpio_pin_set(23);   // BL_HI off
     nrf_gpio_cfg_output(14); nrf_gpio_pin_clear(14); // BL_LO on
 
+#if WASP_WDT_BUTTON_EN >= 0
     nrf_gpio_cfg_output(WASP_WDT_BUTTON_EN);
     nrf_gpio_pin_set(WASP_WDT_BUTTON_EN);
+#endif
     nrf_gpio_cfg_input(WASP_WDT_BUTTON, NRF_GPIO_PIN_NOPULL);
 
     // Feed straight away: the bootloader may have used up most of the 5
