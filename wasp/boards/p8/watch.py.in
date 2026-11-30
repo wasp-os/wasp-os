@@ -4,13 +4,36 @@
 def nop():
     pass
 schedule = nop
+
+# The watchdog is fed by the waspnrf C module (see modwaspnrf.c), for as
+# long as the system manager keeps calling alive(): a hung main loop or a
+# fatal error therefore resets the watch. Holding the button stops the
+# feeding too, which turns a long press into a reset into the bootloader
+# (see "Watchdog protocol" in docs/wasp.rst). feed() applies those checks.
+from waspnrf import alive, feed
+
+# Where the watch was stuck if the watchdog reset it: (pc, lr, xpsr, ms since
+# the last alive(), button held), or None. Look the pc and lr up in the
+# firmware's ELF file. With the button held it was a long press, not a hang.
+from waspnrf import hang_report
+last_hang = hang_report()
+
+# The bootloader's version and its SoftDevice, such as
+# '0.3.0-39-g357b9a5 s132 6.1.1', or None without the wasp bootloader
+from waspnrf import bootloader_version
+bootloader = bootloader_version()
+
 def _callback(obj):
+    feed()
     schedule()
 
-# Start measuring time (and feeding the watchdog) before *anything* else
+# Start measuring time before *anything* else.
+# RTC0 belongs to the SoftDevice and RTC1 to MicroPython's time.ticks_*().
 from machine import RTCounter
 from drivers.nrf_rtc import RTC
-rtc = RTC(RTCounter(1, mode=RTCounter.PERIODIC, period=1, callback=_callback))
+#build_time('BUILD_TIME')
+rtc = RTC(RTCounter(2, mode=RTCounter.PERIODIC, period=1, callback=_callback),
+          default=BUILD_TIME)
 rtc.counter.start()
 
 import gc
@@ -32,9 +55,10 @@ from drivers.hrs3300 import HRS3300
 from drivers.signal import Signal
 from drivers.st7789 import ST7789_SPI
 from drivers.vibrator import Vibrator
-from flash.flash_spi import FLASH
+from drivers.nor_flash import NORFlash
 
-from ubluepy import uart_connected as connected
+from waspnrf import uart_connected as connected
+from waspnrf import uart_advertise as bluetooth
 
 class Backlight(object):
     lo = Pin("BL_LO", Pin.OUT, value=0)
@@ -63,7 +87,13 @@ class Backlight(object):
 # Setup the display (and manage the backlight)
 backlight = Backlight(0)
 spi = SPI(0)
+# Upstream's nrf SPI init() silently ignores a re-init (it checks for
+# NRFX_ERROR_INVALID_STATE but nrfx v3 returns NRFX_ERROR_ALREADY), so
+# deinit first to make the mode/baudrate change take effect.
+spi.deinit()
 spi.init(polarity=1, phase=1, baudrate=8000000)
+
+flash = NORFlash(spi, Pin('NOR_CS', Pin.OUT, value=1))
 display = ST7789_SPI(240, 240, spi,
         cs=Pin("DISP_CS", Pin.OUT),
         dc=Pin("DISP_DC", Pin.OUT),
@@ -105,8 +135,10 @@ if safe_mode:
 try:
     # Setup the last few bits and pieces
     boot_msg("Init hardware")
+    # The P8 has no charging pin: it is charging whenever it is powered
     usb_pwr = Signal(Pin('USB_PWR', Pin.IN), invert=True)
-    battery = Battery(Pin('BATTERY', Pin.IN), usb_pwr, usb_pwr)
+    battery = Battery(Pin('BATTERY', Pin.IN), usb_pwr, usb_pwr,
+                      sample_ns=40000)
     i2c_recover()
     i2c = I2C(1, scl='I2C_SCL', sda='I2C_SDA')
     accel = BMA421(i2c)
@@ -121,9 +153,8 @@ try:
                     _callback)
     vibrator = Vibrator(Pin('MOTOR', Pin.OUT, value=0), active_low=True)
 
-    # Mount the filesystem
+    # Mount the filesystem (the driver object was created early, see above)
     boot_msg("Init SPINOR")
-    flash = FLASH(spi, (Pin('NOR_CS', Pin.OUT, value=1),))
     try:
         boot_msg("Mount FS")
         os.mount(flash, '/flash')

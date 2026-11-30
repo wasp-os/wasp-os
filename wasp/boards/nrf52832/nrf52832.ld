@@ -1,4 +1,4 @@
-/* GNU linker script for the PineTime (nRF52832, 512K flash, 64K RAM) */
+/* GNU linker script for the nRF52832 watches (512K flash, 64K RAM) */
 
 _flash_size = 512K;
 _ram_size   = 64K;

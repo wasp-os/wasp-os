@@ -152,7 +152,7 @@ check: wasp/boards/manifest_user_apps.py wasp/version.py
 .PHONY: bootloader reloader docs micropython
 
 dist: DIST=../wasp-os-$(VERSION)
-dist: pinetime
+dist: pinetime p8
 pinetime : mrproper
 mrproper :
 	$(RM) -r \
@@ -162,7 +162,7 @@ mrproper :
 		reloader/src/boards/*/bootloader.h \
 		micropython/mpy-cross/build \
 		micropython/ports/nrf/build-*
-pinetime:
+pinetime p8:
 	$(RM) wasp/boards/$@/watch.py
 	$(MAKE) BOARD=$@ all
 dist: docs

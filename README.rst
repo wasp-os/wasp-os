@@ -1,23 +1,6 @@
 Watch Application System in Python
 ==================================
 
-Maintenance
------------
-
-Since November 2026 wasp-os is maintained by Michiel W. Beijen, taking over
-from its original author, Daniel Thompson. See the `announcement
-<https://github.com/wasp-os/wasp-os/discussions/537>`_ for what is coming.
-
-Help is very welcome. wasp-os now builds against current upstream
-MicroPython, but so far only for the PineTime: the Colmi P8 and Senbono K9
-still need porting to it (this needs skill in both Python and embedded C;
-the PineTime's board definition in ``wasp/boards/pinetime/micropython``
-shows what is needed).
-
-The binary releases (up to wasp-os-0.4) have been withdrawn because they do
-not support the third-generation PineTime. Until there are new releases,
-building from source is the best (and only) option.
-
 Introduction
 ------------
 
@@ -51,7 +34,7 @@ following devices:
 
  * Pine64 PineTime
  * Colmi P8
- * Senbono K9
+ * The Senbono K9 was previously supported, if you have one and are willing to maintain the port, please contact us
 
 Use the
 `Installation Guide <https://docs.wasp-os.org/install.html>`_
