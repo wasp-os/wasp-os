@@ -3,9 +3,12 @@ PYTHON ?= python3
 PYTEST ?= $(PYTHON) -m pytest
 
 # Some toolchains, such as one built with Gentoo's crossdev, enable fortify
-# and the stack protector by default. newlib-nano supports neither, so the
-# firmware would fail to build. Switch them off for every toolchain.
+# and the stack protector by default. The firmware does not support them, so
+# switch them off for every toolchain.
 HARDENING_OFF = -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0 -fno-stack-protector
+
+# The firmware is built against picolibc.
+LIBC_FLAGS = --specs=picolibc.specs
 
 all : bootloader reloader micropython
 
@@ -87,7 +90,7 @@ micropython: build-$(BOARD_SAFE) wasp/boards/manifest_user_apps.py wasp/version.
 		BOARD_DIR=$(CURDIR)/wasp/boards/$(BOARD)/micropython \
 		FROZEN_MANIFEST=$(CURDIR)/wasp/boards/$(BOARD)/manifest.py \
 		USER_C_MODULES=$(CURDIR)/wasp/modules \
-		CFLAGS_EXTRA="$(HARDENING_OFF) $(CFLAGS_EXTRA)"
+		CFLAGS_EXTRA="$(LIBC_FLAGS) $(HARDENING_OFF) $(CFLAGS_EXTRA)"
 	$(RM) build-$(BOARD)/wasp-os-*.zip build-$(BOARD)/micropython.zip
 	$(PYTHON) -m nordicsemi dfu genpkg \
 		--dev-type 0x0052 \
