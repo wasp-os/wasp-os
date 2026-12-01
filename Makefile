@@ -20,6 +20,8 @@ BOARD_SAFE = $(BOARD)
 endif
 BOARD ?= $(error Please set BOARD=)
 VERSION ?= $(patsubst v%,%,$(shell git describe --tags --always --dirty))
+# Package names carry the board and version, e.g. wasp-os-pinetime-0.5.zip
+PKG = $(BOARD)-$(VERSION)
 
 clean :
 	$(RM) -r \
@@ -45,7 +47,8 @@ submodules :
 	(cd wasp/modules/bma42x-upy; git submodule update --init)
 
 bootloader: build-$(BOARD_SAFE)
-	$(RM) bootloader/_build-$(BOARD)_nrf52832//$(BOARD)_nrf52832_bootloader-*-nosd.hex
+	$(RM) bootloader/_build-$(BOARD)_nrf52832//$(BOARD)_nrf52832_bootloader-*-nosd.hex \
+		build-$(BOARD)/bootloader-daflasher*.zip
 	$(MAKE) -C bootloader/ BOARD=$(BOARD)_nrf52832 all genhex
 	hexmerge.py \
 		bootloader/_build-$(BOARD)_nrf52832/$(BOARD)_nrf52832_bootloader-*-nosd.hex \
@@ -56,11 +59,16 @@ bootloader: build-$(BOARD_SAFE)
 	$(PYTHON) -m nordicsemi dfu genpkg \
 		--bootloader bootloader/_build-$(BOARD)_nrf52832//$(BOARD)_nrf52832_bootloader-*-nosd.hex \
 		--softdevice bootloader/lib/softdevice/s132_nrf52_6.1.1/s132_nrf52_6.1.1_softdevice.hex \
-		build-$(BOARD)/bootloader-daflasher.zip
+		build-$(BOARD)/bootloader-daflasher-$(PKG).zip
+	$(PYTHON) tools/tagpkg.py $(BOARD) $(VERSION) build-$(BOARD)/bootloader-daflasher-$(PKG).zip
 
 reloader: bootloader build-$(BOARD_SAFE)
 	$(MAKE) -C reloader/ BOARD=$(BOARD)
-	cp reloader/build-$(BOARD)/reloader*.zip build-$(BOARD)
+	$(RM) build-$(BOARD)/reloader*.zip
+	for f in reloader/build-$(BOARD)/reloader*.zip; do \
+		cp $$f build-$(BOARD)/$$(basename $$f .zip)-$(PKG).zip || exit 1; \
+	done
+	$(PYTHON) tools/tagpkg.py $(BOARD) $(VERSION) build-$(BOARD)/reloader*.zip
 
 softdevice:
 	micropython/ports/nrf/drivers/bluetooth/download_ble_stack.sh
@@ -80,10 +88,12 @@ micropython: build-$(BOARD_SAFE) wasp/boards/manifest_user_apps.py wasp/version.
 		FROZEN_MANIFEST=$(CURDIR)/wasp/boards/$(BOARD)/manifest.py \
 		USER_C_MODULES=$(CURDIR)/wasp/modules \
 		CFLAGS_EXTRA="$(HARDENING_OFF) $(CFLAGS_EXTRA)"
+	$(RM) build-$(BOARD)/wasp-os-*.zip build-$(BOARD)/micropython.zip
 	$(PYTHON) -m nordicsemi dfu genpkg \
 		--dev-type 0x0052 \
 		--application micropython/ports/nrf/build-$(BOARD)-s132/firmware.hex \
-		build-$(BOARD)/micropython.zip
+		build-$(BOARD)/wasp-os-$(PKG).zip
+	$(PYTHON) tools/tagpkg.py $(BOARD) $(VERSION) build-$(BOARD)/wasp-os-$(PKG).zip
 
 # The apps and watch faces wasp.toml selects. They are copied into
 # wasp/apps/user to be frozen, so an edited one must be copied again.
@@ -110,7 +120,7 @@ build-$(BOARD_SAFE):
 	mkdir -p build-$(BOARD)
 
 dfu:
-	$(PYTHON) -m nordicsemi dfu serial --package micropython.zip --port /dev/ttyACM0
+	$(PYTHON) -m nordicsemi dfu serial --package build-$(BOARD)/wasp-os-$(PKG).zip --port /dev/ttyACM0
 
 flash:
 	pyocd erase -t nrf52 --mass
