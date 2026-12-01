@@ -162,6 +162,9 @@ mrproper :
 		reloader/src/boards/*/bootloader.h \
 		micropython/mpy-cross/build \
 		micropython/ports/nrf/build-*
+# Boards share mpy-cross and generated files, so build them one at a time
+.NOTPARALLEL:
+
 pinetime p8:
 	$(RM) wasp/boards/$@/watch.py
 	$(MAKE) BOARD=$@ all
