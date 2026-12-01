@@ -583,12 +583,11 @@ All ``make`` commands should be usable from this shell.
 Build
 ~~~~~
 
-Fetch the submodules and the Nordic SoftDevice (the Bluetooth stack) once:
+Fetch the submodules once:
 
 .. code-block:: sh
 
    make submodules
-   make softdevice
 
 Then build everything for the PineTime, or with ``BOARD=p8`` for the
 Colmi P8 (see :ref:`Device Support`):
