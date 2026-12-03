@@ -179,6 +179,10 @@ Watch faces:
    :alt: Resistor colour code clock application running in the wasp-os simulator
    :width: 179
 
+.. image:: res/screenshots/PapierApp.png
+   :alt: Papier serif watch face by Norulab
+   :width: 179
+
 Games:
 
 .. image:: res/screenshots/Play2048App.png
