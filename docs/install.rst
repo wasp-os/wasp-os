@@ -44,16 +44,15 @@ To regenerate the documentation add the ``docs`` group and install graphviz:
     sudo apt install graphviz
     uv sync --group docs
 
-Building the firmware also needs the usual build tools and a toolchain for
-the Arm Cortex-M4. Your distribution's packages are fine (tested with
-Debian's gcc-arm-none-eabi 14.2); the CI uses the `Arm GNU toolchain
-<https://developer.arm.com/downloads/-/arm-gnu-toolchain-downloads>`_
-10-2020-q4. On Debian or Ubuntu:
+Building the firmware also needs the usual build tools, a toolchain for
+the Arm Cortex-M4 and the `picolibc <https://keithp.com/picolibc/>`_ C
+library. Your distribution's packages are fine; the CI uses Ubuntu 24.04's
+gcc-arm-none-eabi 13.2 and picolibc 1.8.6. On Debian or Ubuntu:
 
 .. code-block:: sh
 
     sudo apt install wget git build-essential unzip \
-      gcc-arm-none-eabi libnewlib-arm-none-eabi
+      gcc-arm-none-eabi picolibc-arm-none-eabi
 
 .. note::
 

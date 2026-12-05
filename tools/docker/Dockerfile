@@ -37,8 +37,8 @@ RUN apt-get update && apt-get install --assume-yes --no-install-recommends \
         libcairo2-dev \
         libdbus-1-dev \
         libgirepository-2.0-dev \
-        libnewlib-arm-none-eabi \
         make \
+        picolibc-arm-none-eabi \
         pkg-config \
         python-is-python3 \
         python3 \
