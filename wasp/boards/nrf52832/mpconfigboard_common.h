@@ -57,6 +57,15 @@ void wasp_enter_bootloader(void);
 void wasp_early_init(void);
 #define MICROPY_BOARD_EARLY_INIT() wasp_early_init()
 
+// Deliver a pending exception (the watchdog's Hang) inside a scheduled
+// callback too: there the scheduler is locked and the VM's own check at a
+// branch looks only at the scheduler's state.
+#define MICROPY_VM_HOOK_LOOP \
+    if (MP_STATE_THREAD(mp_pending_exception) != MP_OBJ_NULL) { \
+        MARK_EXC_IP_SELECTIVE(); \
+        mp_handle_pending(MP_HANDLE_PENDING_CALLBACKS_AND_EXCEPTIONS); \
+    }
+
 // SPI0 config
 #define MICROPY_HW_SPI0_NAME        "SPI0"
 #define MICROPY_HW_SPI0_SCK         (2)
