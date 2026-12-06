@@ -234,3 +234,19 @@ def test_about_long_values(system, monkeypatch):
     assert(app._page == 0)
     app.swipe((wasp.EventType.DOWN, 120, 120))
     assert(app._page == app._pages - 1)
+
+
+def test_crash_screen_survives_sleep(system):
+    """The bombs stay until the user swipes them away: blanking the
+    display must not replace them with the watch face."""
+    from apps.system.pager import CrashApp, PagerApp
+    face = system.quick_ring[0]
+    system.switch(CrashApp(ValueError('boom')))
+    system.step()
+    system.sleep()
+    assert(isinstance(system.app, CrashApp))
+    system.wake()
+    assert(isinstance(system.app, CrashApp))
+    system.app.swipe((wasp.EventType.UP, 120, 120))
+    assert(isinstance(system.app, PagerApp))
+    system.switch(face)

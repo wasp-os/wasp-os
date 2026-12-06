@@ -165,6 +165,14 @@ class CrashApp():
         wasp.watch.display.mute(True)
         wasp.watch.display.invert(True)
 
+    def sleep(self):
+        """Stay in front while asleep: the crash must be seen, until it is
+        swiped away."""
+        return True
+
+    def wake(self):
+        self.foreground()
+
     def swipe(self, event):
         """Show the exception message in a pager."""
         wasp.system.switch(PagerApp(self._msg))
