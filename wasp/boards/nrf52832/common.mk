@@ -10,10 +10,10 @@ NRF_DEFINES += -DNRF52832_XXAA
 
 MICROPY_VFS_LFS2 = 1
 
-# Provide the full linker script list so that pnvram.ld can run *after*
-# the SoftDevice script and grow the reserved RAM by 32 bytes (the RTC
-# state that survives a reset, see drivers/nrf_rtc.py).
-LD_FILE = $(BOARD_COMMON)/nrf52832.ld boards/s132_$(SOFTDEV_VERSION).ld $(BOARD_COMMON)/pnvram.ld boards/memory.ld boards/common.ld
+# The full linker script list: sdram.ld runs after the SoftDevice script
+# to shrink the RAM reserved for it, and heap.ld after the port's memory.ld
+# to start the heap above the PNVRAM (see both files).
+LD_FILE = $(BOARD_COMMON)/nrf52832.ld boards/s132_$(SOFTDEV_VERSION).ld $(BOARD_COMMON)/sdram.ld boards/memory.ld $(BOARD_COMMON)/heap.ld boards/common.ld
 
 # wasp-os freezes @micropython.native and @micropython.viper code, so
 # mpy-cross must know the target architecture.
