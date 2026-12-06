@@ -105,11 +105,13 @@ class CST816S:
         # immediately on a genuine observed release (for quick, responsive
         # back-to-back swipes), but reopens after a fixed cooldown
         # regardless, so a release that is never reported can't leave
-        # swiping permanently dead. _configure() now enables an interrupt
-        # on the release (EnChange), so the latch normally reopens on the
-        # lift; the fallback stays until that has proven itself in use.
-        if not touching:
+        # swiping permanently dead. _configure() makes the lift raise an
+        # interrupt, so the latch normally reopens on it; the fallback
+        # stays until that has proven itself. The lift arrives as a plain
+        # touch (code 5), which must not reach the app as a tap.
+        if not touching and not self._gesture_released:
             self._gesture_released = True
+            return
 
         if 0 < raw < 5:
             if not touching:
