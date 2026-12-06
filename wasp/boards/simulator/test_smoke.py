@@ -205,3 +205,32 @@ def test_settings_restored(system):
     system.units = 'Metric'
     system.bluetooth = True
     system.quick_ring[0] = face
+
+
+def test_about_long_values(system, monkeypatch):
+    """The About pages fit on the display with the longest values a watch
+    reports; the simulated display asserts on a draw past its edge."""
+    from apps.system import about
+    def facts(self):
+        return 'COLMI P8', (
+            ('MicroPython', '1.30.0-preview'),
+            ('Bootloader', '0.3.0-38-g1d128f1'),
+            ('Uptime', '12d 23:59:59'),
+            ('Battery', '3.90 V'),
+            ('SoftDevice', 's132 6.1.1'),
+            ('Bluetooth', 'F2:61:81:68:9B:F2'),
+            ('Last hang', 'pc 2a3f4 lr 2b0c1'),
+            ('RAM free', '10 KB'),
+            ('Flash free', '4068 KB'),
+        )
+    monkeypatch.setattr(about.AboutApp, '_facts', facts)
+    app = about.AboutApp()
+    system.switch(app)
+    system.step()
+    assert(app._pages == 3)
+    for _ in range(app._pages):
+        app.swipe((wasp.EventType.UP, 120, 120))
+        system.step()
+    assert(app._page == 0)
+    app.swipe((wasp.EventType.DOWN, 120, 120))
+    assert(app._page == app._pages - 1)
