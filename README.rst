@@ -163,6 +163,10 @@ Watch faces:
    :alt: Analogue clock application running in the wasp-os simulator
    :width: 179
 
+.. image:: res/screenshots/PixelClockApp.png
+   :alt: Pixel clock with Unix epoch counter running on the wasp-os simulator
+   :width: 179
+
 .. image:: res/screenshots/DualClockApp.png
    :alt: An other clock application running in the wasp-os simulator
    :width: 179
