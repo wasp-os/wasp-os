@@ -185,8 +185,9 @@ seconds. Key points for application robustness include:
    until the button is held down. On the PineTime the dog is petted from
    the RTC interrupt and the system manager calls ``watch.alive()`` on
    every tick. If that has not happened for five seconds, Python code is
-   stuck somewhere, and the interrupt throws a ``waspnrf.Hang`` exception
-   into it, the way Ctrl-C over the console does. The system manager's
+   stuck somewhere, and a software interrupt of the lowest priority
+   throws a ``waspnrf.Hang`` exception into it, the way Ctrl-C over the
+   console does. The system manager's
    loop catches it like any other exception: the crash screen appears,
    with the traceback of the stuck code a swipe away, and the console
    stays usable, so the user decides what happens next. Only if the

@@ -37,7 +37,9 @@
 // manager keeps calling it on every tick:
 //
 //  - silent for WASP_WDT_GRACE_MS: Python code is stuck, so throw a
-//    waspnrf.Hang exception into it, like Ctrl-C over the console. The
+//    waspnrf.Hang exception into it, like Ctrl-C over the console, from a
+//    low-priority software interrupt: thrown from inside the RTC callback
+//    (Python too) it would be caught there and never arrive. The
 //    manager's loop catches it and shows the crash screen.
 //  - still silent at WASP_WDT_RESET_MS: stuck where no exception reaches
 //    (a fatal error, a stuck bus, an interrupt), so stop feeding and let
@@ -69,6 +71,18 @@ static uint32_t wasp_wdt_last_alive;
 MP_DEFINE_EXCEPTION(Hang, Exception)
 MP_REGISTER_ROOT_POINTER(mp_obj_t wasp_hang_exc);
 
+// Throws Hang into the stuck code. SWI3 is free (SWI0: the port's ticker,
+// SWI1 and SWI2: the SoftDevice). Not static: survives LTO.
+#define WASP_HANG_IRQn SWI3_EGU3_IRQn
+void SWI3_EGU3_IRQHandler(void) {
+    mp_obj_t exc = MP_STATE_VM(wasp_hang_exc);
+    if (exc != MP_OBJ_NULL) {
+        // Fresh traceback, as mp_sched_keyboard_interrupt() does
+        ((mp_obj_exception_t *)MP_OBJ_TO_PTR(exc))->traceback_data = NULL;
+        mp_sched_exception(exc);
+    }
+}
+
 static void wasp_wdt_feed(void) {
     if (nrf_gpio_pin_read(WASP_WDT_BUTTON)) {
         return;
@@ -80,12 +94,7 @@ static void wasp_wdt_feed(void) {
         }
         if (silent > WASP_WDT_GRACE_MS && !wasp_wdt_thrown) {
             wasp_wdt_thrown = true;
-            mp_obj_t exc = MP_STATE_VM(wasp_hang_exc);
-            if (exc != MP_OBJ_NULL) {
-                // Fresh traceback, as mp_sched_keyboard_interrupt() does
-                ((mp_obj_exception_t *)MP_OBJ_TO_PTR(exc))->traceback_data = NULL;
-                mp_sched_exception(exc);
-            }
+            NVIC_SetPendingIRQ(WASP_HANG_IRQn);
         }
     }
     nrf_wdt_reload_request_set(NRF_WDT, NRF_WDT_RR0);
@@ -233,6 +242,9 @@ void wasp_early_init(void) {
     nrf_wdt_int_enable(NRF_WDT, NRF_WDT_INT_TIMEOUT_MASK);
     NVIC_SetPriority(WDT_IRQn, 2);
     NVIC_EnableIRQ(WDT_IRQn);
+    // The lowest priority, so that it runs after the RTC callback returns
+    NVIC_SetPriority(WASP_HANG_IRQn, 7);
+    NVIC_EnableIRQ(WASP_HANG_IRQn);
 }
 
 // --- machine.bootloader() -------------------------------------------------
