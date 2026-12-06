@@ -34,3 +34,12 @@ default = true
 
 [[watchface]]
 file = 'watch_faces/chrono.py'
+
+[[watchface]]
+file = 'watch_faces/pixel_clock.py'
+
+[[watchface]]
+file = 'watch_faces/word_clock.py'
+
+[[watchface]]
+file = 'watch_faces/fibonacci_clock.py'
