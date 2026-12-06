@@ -18,6 +18,13 @@
 #include "hal/nrf_clock.h"
 #include "soc/nrfx_coredep.h"
 
+#include "pin.h"
+
+#if BLUETOOTH_SD
+#include "nrf_sdm.h"
+#include "nrf_soc.h"
+#endif
+
 #if MICROPY_PY_BLE_NUS
 #include "drivers/bluetooth/ble_drv.h"
 #include "drivers/bluetooth/ble_uart.h"
@@ -42,8 +49,9 @@
 //    (Python too) it would be caught there and never arrive. The
 //    manager's loop catches it and shows the crash screen.
 //  - still silent at WASP_WDT_RESET_MS: stuck where no exception reaches
-//    (a fatal error, a stuck bus, an interrupt), so stop feeding and let
-//    the watchdog reset the watch, with the hang report below.
+//    (a stuck bus, an interrupt), so restart the watch from that software
+//    interrupt, with the hang report below, and stop feeding: if the
+//    interrupt cannot run either, the watchdog resets the watch instead.
 //
 // Until the first alive() the watchdog is fed unconditionally, which covers
 // booting and keeps the REPL usable if booting fails.
@@ -64,6 +72,7 @@
 
 static bool wasp_wdt_armed;
 static bool wasp_wdt_thrown;    // Hang has been thrown for this silence
+static bool wasp_wdt_restart;   // the Hang interrupt restarts instead
 static uint32_t wasp_wdt_last_alive;
 
 // The Hang exception, allocated in waspnrf.alive() because the interrupt that
@@ -71,10 +80,12 @@ static uint32_t wasp_wdt_last_alive;
 MP_DEFINE_EXCEPTION(Hang, Exception)
 MP_REGISTER_ROOT_POINTER(mp_obj_t wasp_hang_exc);
 
-// Throws Hang into the stuck code. SWI3 is free (SWI0: the port's ticker,
-// SWI1 and SWI2: the SoftDevice). Not static: survives LTO.
+// Throws Hang into the stuck code, or restarts the watch with a record of
+// where it is stuck (see wasp_hang_swi). SWI3 is free (SWI0: the port's
+// ticker, SWI1 and SWI2: the SoftDevice).
 #define WASP_HANG_IRQn SWI3_EGU3_IRQn
-void SWI3_EGU3_IRQHandler(void) {
+
+static void wasp_hang_throw(void) {
     mp_obj_t exc = MP_STATE_VM(wasp_hang_exc);
     if (exc != MP_OBJ_NULL) {
         // Fresh traceback, as mp_sched_keyboard_interrupt() does
@@ -90,6 +101,8 @@ static void wasp_wdt_feed(void) {
     if (wasp_wdt_armed) {
         uint32_t silent = mp_hal_ticks_ms() - wasp_wdt_last_alive;
         if (silent > WASP_WDT_RESET_MS) {
+            wasp_wdt_restart = true;
+            NVIC_SetPendingIRQ(WASP_HANG_IRQn);
             return;
         }
         if (silent > WASP_WDT_GRACE_MS && !wasp_wdt_thrown) {
@@ -117,6 +130,16 @@ static void wasp_wdt_feed(void) {
 // then (see above): that is how a long press gets to the bootloader. The
 // record says whether the button was down, since the pc looks the same
 // either way: an idle watch sleeps inside the SoftDevice.
+//
+// After a watchdog reset the bootloader waits in recovery mode for an update
+// for as long as the battery lasts, with the heart rate sensor still on if
+// it was: only wasp-os switches it off. So unless the button is held down,
+// which asks for recovery mode, a hang restarts the watch instead, with the
+// same record, and the bootloader starts wasp-os again. That must happen
+// while the watchdog is still being fed: it keeps running through a system
+// reset, so a reset from its timeout interrupt ends in a watchdog reset
+// anyway. A fatal error in MicroPython is handled the same way, with an
+// xPSR of 0.
 
 #define WASP_HANG_MAGIC      (0x484e4157)   // "WANH"
 
@@ -132,19 +155,57 @@ typedef struct {
 extern uint32_t _heap_end;
 #define wasp_hang ((volatile wasp_hang_t *)&_heap_end)
 
-// Not static, so that the name in WDT_IRQHandler survives LTO
-__attribute__((used)) void wasp_wdt_timeout(const uint32_t *frame) {
-    // The exception frame: r0-r3, r12, lr, pc, xpsr
-    wasp_hang->pc = frame[6];
-    wasp_hang->lr = frame[5];
-    wasp_hang->xpsr = frame[7];
+static void wasp_hang_record(uint32_t pc, uint32_t lr, uint32_t xpsr) {
+    wasp_hang->pc = pc;
+    wasp_hang->lr = lr;
+    wasp_hang->xpsr = xpsr;
     wasp_hang->since_alive = wasp_wdt_armed ?
         mp_hal_ticks_ms() - wasp_wdt_last_alive : 0;
     wasp_hang->button = nrf_gpio_pin_read(WASP_WDT_BUTTON);
     wasp_hang->magic = WASP_HANG_MAGIC;
+}
+
+static void MP_NORETURN wasp_hang_restart(void) {
+    if (!wasp_hang->button) {
+        NVIC_SystemReset();
+    }
+    for (;;) {
+        // Nothing feeds the watchdog: the reset into recovery mode follows
+    }
+}
+
+// Not static, so that the names in the naked handlers survive LTO
+__attribute__((used)) void wasp_wdt_timeout(const uint32_t *frame) {
+    // The exception frame: r0-r3, r12, lr, pc, xpsr
+    wasp_hang_record(frame[6], frame[5], frame[7]);
     for (;;) {
         // The reset follows
     }
+}
+
+__attribute__((used)) void wasp_hang_swi(const uint32_t *frame) {
+    if (wasp_wdt_restart) {
+        wasp_hang_record(frame[6], frame[5], frame[7]);
+        wasp_hang_restart();
+    }
+    wasp_hang_throw();
+}
+
+// The port's own version is an endless loop, left to the watchdog
+void MP_NORETURN __fatal_error(const char *msg) {
+    (void)msg;
+    wasp_hang_record((uint32_t)__builtin_return_address(0), 0, 0);
+    wasp_hang_restart();
+}
+
+__attribute__((naked)) void SWI3_EGU3_IRQHandler(void) {
+    __asm volatile (
+        "tst lr, #4\n"
+        "ite eq\n"
+        "mrseq r0, msp\n"
+        "mrsne r0, psp\n"
+        "b wasp_hang_swi\n"
+        );
 }
 
 __attribute__((naked)) void WDT_IRQHandler(void) {
@@ -255,6 +316,39 @@ void wasp_enter_bootloader(void) {
     NVIC_SystemReset();
 }
 
+// --- power off ------------------------------------------------------------
+//
+// System OFF, the nRF52's deepest sleep, from which only a pin can wake it:
+// waking up is a reset. The section of RAM that holds the bootloader's
+// pnvram (the clock and the step count, at 0x200039c0) is kept, so the
+// clock goes on from the time it was switched off. All the other RAM is
+// lost.
+
+#define WASP_PNVRAM_RAM      (1)    // RAM[1].S1 is 0x20003000..0x20003fff
+
+static void MP_NORETURN wasp_power_off(uint32_t wake_pin) {
+    // Wake only on the given pin going low, not on pins that MicroPython
+    // set up to sense for interrupts
+    for (uint32_t pin = 0; pin < 32; pin++) {
+        nrf_gpio_cfg_sense_set(pin, NRF_GPIO_PIN_NOSENSE);
+    }
+    nrf_gpio_cfg_sense_input(wake_pin, NRF_GPIO_PIN_NOPULL, NRF_GPIO_PIN_SENSE_LOW);
+
+#if BLUETOOTH_SD
+    uint8_t sd_enabled = 0;
+    sd_softdevice_is_enabled(&sd_enabled);
+    if (sd_enabled) {
+        sd_power_ram_power_set(WASP_PNVRAM_RAM, POWER_RAM_POWER_S1RETENTION_Msk);
+        sd_power_system_off();
+    }
+#endif
+    NRF_POWER->RAM[WASP_PNVRAM_RAM].POWERSET = POWER_RAM_POWER_S1RETENTION_Msk;
+    NRF_POWER->SYSTEMOFF = 1;
+    for (;;) {
+        // In a debug session System OFF is only emulated
+    }
+}
+
 // --- waspnrf module -------------------------------------------------------
 
 // Without the BLE console these simply report "not connected" so that the
@@ -290,6 +384,13 @@ static mp_obj_t waspnrf_uart_advertise(size_t n_args, const mp_obj_t *args) {
 #endif
 }
 static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(waspnrf_uart_advertise_obj, 0, 1, waspnrf_uart_advertise);
+
+// power_off(pin): switch the watch off until the pin goes low
+static mp_obj_t waspnrf_power_off(mp_obj_t pin) {
+    wasp_power_off(pin_find(pin)->pin);
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_1(waspnrf_power_off_obj, waspnrf_power_off);
 
 static mp_obj_t waspnrf_alive(void) {
     if (MP_STATE_VM(wasp_hang_exc) == MP_OBJ_NULL) {
@@ -356,6 +457,7 @@ static const mp_rom_map_elem_t waspnrf_module_globals_table[] = {
     { MP_ROM_QSTR(MP_QSTR_uart_enabled), MP_ROM_PTR(&waspnrf_uart_enabled_obj) },
     { MP_ROM_QSTR(MP_QSTR_uart_advertise), MP_ROM_PTR(&waspnrf_uart_advertise_obj) },
     { MP_ROM_QSTR(MP_QSTR_enter_ota_dfu), MP_ROM_PTR(&waspnrf_enter_ota_dfu_obj) },
+    { MP_ROM_QSTR(MP_QSTR_power_off), MP_ROM_PTR(&waspnrf_power_off_obj) },
     { MP_ROM_QSTR(MP_QSTR_alive), MP_ROM_PTR(&waspnrf_alive_obj) },
     { MP_ROM_QSTR(MP_QSTR_Hang), MP_ROM_PTR(&mp_type_Hang) },
     { MP_ROM_QSTR(MP_QSTR_feed), MP_ROM_PTR(&waspnrf_feed_obj) },

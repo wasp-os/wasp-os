@@ -193,8 +193,7 @@ seconds. Key points for application robustness include:
    stays usable, so the user decides what happens next. Only if the
    manager is still silent after ten seconds, because the code is stuck
    where no exception reaches (a fatal error, a stuck bus, an interrupt),
-   does petting stop: the watchdog then resets the watch into recovery
-   mode, from where a button press returns to the application.
+   does the watch restart, as described below.
 
 To avoid mistakes the application should contain no subroutines that
 unconditionally pet the dog; they should all implement #2 to #4 from
@@ -208,7 +207,16 @@ that survives the reset. After the next boot ``watch.last_hang`` holds
 them as a tuple ``(pc, lr, xpsr, ms, button)``, or ``None`` if there was
 no hang. ``button`` is true if the button was held down when the watchdog
 fired: a long press to the bootloader, not a hang, and the addresses then
-just say where an idle watch sleeps (inside the SoftDevice). Otherwise
+just say where an idle watch sleeps (inside the SoftDevice). A fatal error
+in MicroPython is recorded too, at the code that reported it, with an
+``xpsr`` of 0.
+
+Recovery mode waits for an update for as long as the battery lasts, and
+only wasp-os switches the heart rate sensor off. So after a hang or a
+fatal error the watch restarts itself, while the watchdog is still being
+fed, and the bootloader starts wasp-os again. Only when the button is held
+down, or when the code is stuck where even that software interrupt cannot
+run, does the watchdog reset it into recovery mode. Otherwise
 look the addresses up in the firmware's ELF file, for example with
 ``arm-none-eabi-addr2line -f -e firmware.elf <pc>``; the low 9 bits of the
 xPSR give the exception that was running (0 means none, 16 and up are
