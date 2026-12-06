@@ -716,6 +716,19 @@ only autoloading the software app will get you the maximum amount of RAM.
    if so there may be useful advice in the comments on the ticket. Otherwise
    if you cannot find anything similar then please raise a new issue.
 
+Switched off
+~~~~~~~~~~~~
+
+A watch with a dark screen that does not react to the button, and does not
+show up over Bluetooth either, has most likely switched itself off because
+its battery was nearly empty. It says ``Battery empty`` for a few seconds
+before it does, and nothing but the charger wakes it. Put it on the charger
+and it restarts, with the clock and the step count as they were.
+
+wasp-os switches off below 3.4 V rather than run on. A sensor that browns
+out can get stuck in a state that only draining the battery completely
+clears, which left watches dead for days, on the charger or not.
+
 main.py
 ~~~~~~~
 

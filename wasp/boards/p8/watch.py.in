@@ -140,6 +140,16 @@ try:
     usb_pwr = Signal(Pin('USB_PWR', Pin.IN), invert=True)
     battery = Battery(Pin('BATTERY', Pin.IN), usb_pwr, usb_pwr,
                       sample_ns=40000)
+    # Booting with the battery nearly flat would brown the sensors out
+    # (see power_off), so off the charger switch off before touching them
+    if not safe_mode and not battery.power() and battery.voltage_mv() < 3400:
+        backlight.set(1)
+        boot_msg("Battery empty")
+        drawable.string("Charge to start", 0, 136, width=240)
+        time.sleep_ms(3000)
+        backlight.set(0)
+        display.poweroff()
+        waspnrf.power_off(Pin('USB_PWR', Pin.IN))
     i2c_recover()
     i2c = I2C(1, scl='I2C_SCL', sda='I2C_SDA')
     accel = BMA421(i2c)
