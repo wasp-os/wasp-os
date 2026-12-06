@@ -49,7 +49,21 @@ submodules :
 	(cd reloader; git submodule update --init)
 	(cd wasp/modules/bma42x-upy; git submodule update --init)
 
-bootloader: build-$(BOARD_SAFE)
+# Fail early if a submodule is missing: a build without bma42x-upy still
+# succeeds, it just has no step counter
+check-submodules :
+	@if git submodule status | grep '^-' || \
+	   { git -C bootloader submodule status; \
+	     git -C reloader submodule status; \
+	     git -C wasp/modules/bma42x-upy submodule status; \
+	     git -C micropython submodule status \
+	         lib/CMSIS_6 lib/micropython-lib lib/nrfx lib/tinyusb; \
+	   } | grep '^-'; then \
+		echo 'Submodules are missing, run "make submodules" first'; \
+		false; \
+	fi
+
+bootloader: check-submodules build-$(BOARD_SAFE)
 	$(RM) bootloader/_build-$(BOARD)_nrf52832//$(BOARD)_nrf52832_bootloader-*-nosd.hex \
 		build-$(BOARD)/bootloader-daflasher*.zip
 	$(MAKE) -C bootloader/ BOARD=$(BOARD)_nrf52832 all genhex
@@ -65,7 +79,7 @@ bootloader: build-$(BOARD_SAFE)
 		build-$(BOARD)/bootloader-daflasher-$(PKG).zip
 	$(PYTHON) tools/tagpkg.py $(BOARD) $(VERSION) build-$(BOARD)/bootloader-daflasher-$(PKG).zip
 
-reloader: bootloader build-$(BOARD_SAFE)
+reloader: check-submodules bootloader build-$(BOARD_SAFE)
 	$(MAKE) -C reloader/ BOARD=$(BOARD)
 	$(RM) build-$(BOARD)/reloader*.zip
 	for f in reloader/build-$(BOARD)/reloader*.zip; do \
@@ -83,7 +97,7 @@ wasp/boards/$(BOARD_SAFE)/watch.py : wasp/boards/$(BOARD_SAFE)/watch.py.in
 micropython/mpy-cross/build/mpy-cross:
 	$(MAKE) -C micropython/mpy-cross
 
-micropython: build-$(BOARD_SAFE) wasp/boards/manifest_user_apps.py wasp/version.py wasp/boards/$(BOARD_SAFE)/watch.py micropython/mpy-cross/build/mpy-cross
+micropython: check-submodules build-$(BOARD_SAFE) wasp/boards/manifest_user_apps.py wasp/version.py wasp/boards/$(BOARD_SAFE)/watch.py micropython/mpy-cross/build/mpy-cross
 	$(RM) micropython/ports/nrf/build-$(BOARD)-s132/frozen_content.c
 	$(MAKE) -C micropython/ports/nrf \
 		BOARD=$(BOARD) SD=s132 \
@@ -162,7 +176,7 @@ check: wasp/boards/manifest_user_apps.py wasp/version.py
 	$(PYTEST) -v -W ignore $(PYTEST_RESTRICT) wasp/boards/simulator
 
 
-.PHONY: bootloader reloader docs micropython
+.PHONY: bootloader reloader docs micropython check-submodules
 
 dist: DIST=../wasp-os-$(VERSION)
 dist: pinetime p8
