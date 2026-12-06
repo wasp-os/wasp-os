@@ -49,8 +49,9 @@
 //    (Python too) it would be caught there and never arrive. The
 //    manager's loop catches it and shows the crash screen.
 //  - still silent at WASP_WDT_RESET_MS: stuck where no exception reaches
-//    (a fatal error, a stuck bus, an interrupt), so stop feeding and let
-//    the watchdog reset the watch, with the hang report below.
+//    (a stuck bus, an interrupt), so restart the watch from that software
+//    interrupt, with the hang report below, and stop feeding: if the
+//    interrupt cannot run either, the watchdog resets the watch instead.
 //
 // Until the first alive() the watchdog is fed unconditionally, which covers
 // booting and keeps the REPL usable if booting fails.
@@ -71,6 +72,7 @@
 
 static bool wasp_wdt_armed;
 static bool wasp_wdt_thrown;    // Hang has been thrown for this silence
+static bool wasp_wdt_restart;   // the Hang interrupt restarts instead
 static uint32_t wasp_wdt_last_alive;
 
 // The Hang exception, allocated in waspnrf.alive() because the interrupt that
@@ -78,10 +80,12 @@ static uint32_t wasp_wdt_last_alive;
 MP_DEFINE_EXCEPTION(Hang, Exception)
 MP_REGISTER_ROOT_POINTER(mp_obj_t wasp_hang_exc);
 
-// Throws Hang into the stuck code. SWI3 is free (SWI0: the port's ticker,
-// SWI1 and SWI2: the SoftDevice). Not static: survives LTO.
+// Throws Hang into the stuck code, or restarts the watch with a record of
+// where it is stuck (see wasp_hang_swi). SWI3 is free (SWI0: the port's
+// ticker, SWI1 and SWI2: the SoftDevice).
 #define WASP_HANG_IRQn SWI3_EGU3_IRQn
-void SWI3_EGU3_IRQHandler(void) {
+
+static void wasp_hang_throw(void) {
     mp_obj_t exc = MP_STATE_VM(wasp_hang_exc);
     if (exc != MP_OBJ_NULL) {
         // Fresh traceback, as mp_sched_keyboard_interrupt() does
@@ -97,6 +101,8 @@ static void wasp_wdt_feed(void) {
     if (wasp_wdt_armed) {
         uint32_t silent = mp_hal_ticks_ms() - wasp_wdt_last_alive;
         if (silent > WASP_WDT_RESET_MS) {
+            wasp_wdt_restart = true;
+            NVIC_SetPendingIRQ(WASP_HANG_IRQn);
             return;
         }
         if (silent > WASP_WDT_GRACE_MS && !wasp_wdt_thrown) {
@@ -124,6 +130,16 @@ static void wasp_wdt_feed(void) {
 // then (see above): that is how a long press gets to the bootloader. The
 // record says whether the button was down, since the pc looks the same
 // either way: an idle watch sleeps inside the SoftDevice.
+//
+// After a watchdog reset the bootloader waits in recovery mode for an update
+// for as long as the battery lasts, with the heart rate sensor still on if
+// it was: only wasp-os switches it off. So unless the button is held down,
+// which asks for recovery mode, a hang restarts the watch instead, with the
+// same record, and the bootloader starts wasp-os again. That must happen
+// while the watchdog is still being fed: it keeps running through a system
+// reset, so a reset from its timeout interrupt ends in a watchdog reset
+// anyway. A fatal error in MicroPython is handled the same way, with an
+// xPSR of 0.
 
 #define WASP_HANG_MAGIC      (0x484e4157)   // "WANH"
 
@@ -139,19 +155,57 @@ typedef struct {
 extern uint32_t _heap_end;
 #define wasp_hang ((volatile wasp_hang_t *)&_heap_end)
 
-// Not static, so that the name in WDT_IRQHandler survives LTO
-__attribute__((used)) void wasp_wdt_timeout(const uint32_t *frame) {
-    // The exception frame: r0-r3, r12, lr, pc, xpsr
-    wasp_hang->pc = frame[6];
-    wasp_hang->lr = frame[5];
-    wasp_hang->xpsr = frame[7];
+static void wasp_hang_record(uint32_t pc, uint32_t lr, uint32_t xpsr) {
+    wasp_hang->pc = pc;
+    wasp_hang->lr = lr;
+    wasp_hang->xpsr = xpsr;
     wasp_hang->since_alive = wasp_wdt_armed ?
         mp_hal_ticks_ms() - wasp_wdt_last_alive : 0;
     wasp_hang->button = nrf_gpio_pin_read(WASP_WDT_BUTTON);
     wasp_hang->magic = WASP_HANG_MAGIC;
+}
+
+static void MP_NORETURN wasp_hang_restart(void) {
+    if (!wasp_hang->button) {
+        NVIC_SystemReset();
+    }
+    for (;;) {
+        // Nothing feeds the watchdog: the reset into recovery mode follows
+    }
+}
+
+// Not static, so that the names in the naked handlers survive LTO
+__attribute__((used)) void wasp_wdt_timeout(const uint32_t *frame) {
+    // The exception frame: r0-r3, r12, lr, pc, xpsr
+    wasp_hang_record(frame[6], frame[5], frame[7]);
     for (;;) {
         // The reset follows
     }
+}
+
+__attribute__((used)) void wasp_hang_swi(const uint32_t *frame) {
+    if (wasp_wdt_restart) {
+        wasp_hang_record(frame[6], frame[5], frame[7]);
+        wasp_hang_restart();
+    }
+    wasp_hang_throw();
+}
+
+// The port's own version is an endless loop, left to the watchdog
+void MP_NORETURN __fatal_error(const char *msg) {
+    (void)msg;
+    wasp_hang_record((uint32_t)__builtin_return_address(0), 0, 0);
+    wasp_hang_restart();
+}
+
+__attribute__((naked)) void SWI3_EGU3_IRQHandler(void) {
+    __asm volatile (
+        "tst lr, #4\n"
+        "ite eq\n"
+        "mrseq r0, msp\n"
+        "mrsne r0, psp\n"
+        "b wasp_hang_swi\n"
+        );
 }
 
 __attribute__((naked)) void WDT_IRQHandler(void) {
