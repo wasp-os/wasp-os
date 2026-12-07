@@ -5,6 +5,8 @@ import types
 
 import pytest
 
+from bleak.exc import BleakGATTProtocolError, BleakGATTProtocolErrorCode
+
 from fake_watch import FakeWatch, Overflow
 from wasptool import watch
 from wasptool.repl import Repl, ReplError
@@ -249,3 +251,29 @@ def test_wipe(monkeypatch):
                            ('ioctl', 6, 0), ('write', 0, blank),
                            ('ioctl', 6, 1), ('write', 1, blank),
                            ('ioctl', 3, 0)]
+
+
+class ResettingWatch(FakeWatch):
+    """Resets on the closing Ctrl-D before confirming it, as a watch does."""
+
+    def __init__(self, error):
+        super().__init__()
+        self.error = error
+
+    async def write(self, data, response=True):
+        if self.mode == 'paste' and b'\x04' in data:
+            self.connected = False
+            raise self.error
+        await super().write(data, response)
+
+
+@pytest.mark.parametrize('error', (
+    BleakGATTProtocolError(BleakGATTProtocolErrorCode.UNLIKELY_ERROR),
+    ConnectionError('The watch disconnected')))
+@pytest.mark.parametrize('bootloader', (True, False))
+def test_reset_lost_confirmation(error, bootloader):
+    async def go():
+        fake = ResettingWatch(error)
+        await watch.reset(await session(fake), bootloader=bootloader)
+        return fake
+    assert b'machine' in run(go()).code

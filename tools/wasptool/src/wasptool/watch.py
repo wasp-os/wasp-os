@@ -7,6 +7,8 @@ import base64
 import datetime
 import time
 
+from bleak.exc import BleakError
+
 
 # Files move in pieces of this many bytes; each piece is one exec, so
 # bigger is faster, but the watch must hold the code for a piece in RAM
@@ -259,7 +261,11 @@ async def reset(repl, bootloader=False):
                 "getattr(machine, 'bootloader', None))()")
     else:
         call = 'machine.reset()'
-    await repl.start('import machine\n' + call)
+    try:
+        await repl.start('import machine\n' + call)
+    except (BleakError, ConnectionError):
+        # The watch resets before it confirms the closing Ctrl-D
+        pass
 
 
 WIPE = """import gc, os, watch
