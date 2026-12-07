@@ -27,6 +27,8 @@ Watch faces
 
 .. automodule:: resistor_clock
 
+.. automodule:: papier
+
 Built-in
 --------
 
