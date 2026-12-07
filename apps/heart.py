@@ -73,8 +73,10 @@ class HeartApp():
         spl = self._hrdata.preprocess(wasp.watch.hrs.read_hrs())
 
         if len(self._hrdata.data) >= 240:
+            hr = self._hrdata.get_heart_rate()
             draw.set_color(wasp.system.theme('bright'))
-            draw.string('{} bpm'.format(self._hrdata.get_heart_rate()),
+            # No steady rhythm in the last 10 seconds, e.g. while moving
+            draw.string('{} bpm'.format(hr) if hr else 'no reading',
                         0, 6, width=240)
 
         # Graph is orange by default...
