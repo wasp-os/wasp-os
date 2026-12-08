@@ -140,17 +140,23 @@ class NotAvailable(Exception):
     """The watch does not have what was asked for."""
 
 
-# The Alarm app, when it is enabled (in the Software app)
-ALARM_APP = ("import wasp\n_a = [a for a in wasp.system.launcher_ring "
+# The Alarm app, when it is enabled (in the Software app), and whether
+# it is new enough to get and set the alarms
+ALARM_APP = ("import wasp\n_a = [a for a in wasp.system.quick_ring + wasp.system.launcher_ring "
              "if type(a).__name__ == 'AlarmApp']\n"
-             "_a = _a[0] if _a and hasattr(_a[0], 'get_alarms') else None")
+             "_a = _a[0] if _a else None\n"
+             "print('none' if _a is None else "
+             "'ok' if hasattr(_a, 'get_alarms') else 'old')")
 
 
 async def _alarm_app(repl):
-    await repl.exec(ALARM_APP)
-    if (await repl.exec('print(_a is not None)')).strip() != 'True':
-        raise NotAvailable('the Alarm app is not enabled (see the Software '
-                           'app), or this firmware is too old to set alarms')
+    state = (await repl.exec(ALARM_APP)).strip()
+    if state == 'none':
+        raise NotAvailable('the Alarm app is not enabled: enable it in the '
+                           'Software app on the watch')
+    if state != 'ok':
+        raise NotAvailable("this firmware's Alarm app cannot get or set "
+                           'alarms yet: that needs a newer build')
 
 
 async def alarms(repl):

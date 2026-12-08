@@ -59,18 +59,25 @@ export async function setTime(c) {
   await c.exec(`wasp.watch.rtc.set_localtime((${localtime(new Date(target)).join(', ')}))`);
 }
 
-// The Alarm app, when it is enabled (in the Software app)
-const ALARM_APP = "import wasp\n_a = [a for a in wasp.system.launcher_ring " +
+// The Alarm app, when it is enabled (in the Software app), and whether it
+// is new enough to get and set the alarms
+const ALARM_APP = "import wasp\n_a = [a for a in wasp.system.quick_ring + wasp.system.launcher_ring " +
                   "if type(a).__name__ == 'AlarmApp']\n" +
-                  "_a = _a[0] if _a and hasattr(_a[0], 'get_alarms') else None";
+                  "_a = _a[0] if _a else None\n" +
+                  "print('none' if _a is None else " +
+                  "'ok' if hasattr(_a, 'get_alarms') else 'old')";
 
 export class NotAvailable extends Error {}
 
 async function alarmApp(c) {
-  await c.exec(ALARM_APP);
-  if ((await c.exec('print(_a is not None)')).trim() !== 'True') {
-    throw new NotAvailable('The Alarm app is not enabled (see the Software app ' +
-                           'on the watch), or this firmware is too old to set alarms.');
+  const state = (await c.exec(ALARM_APP)).trim();
+  if (state === 'none') {
+    throw new NotAvailable('The Alarm app is not enabled: enable it in the ' +
+                           'Software app on the watch.');
+  }
+  if (state !== 'ok') {
+    throw new NotAvailable("This firmware's Alarm app cannot get or set " +
+                           'alarms yet: that needs a newer build.');
   }
 }
 

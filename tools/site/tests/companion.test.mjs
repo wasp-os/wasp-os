@@ -47,7 +47,7 @@ test('drift', async () => {
 test('alarms', async () => {
   let saved = null;
   const fake = await connected(code => {
-    if (code.includes('_a is not None')) return 'True\r\n';
+    if (code.includes('AlarmApp')) return 'ok\r\n';
     if (code.includes('get_alarms')) return '[[7, 30, 159], [9, 0, 128]]';
     const m = code.match(/set_alarms\((.*)\)/);
     if (m) saved = m[1];
@@ -59,9 +59,11 @@ test('alarms', async () => {
   await assert.rejects(watch.setAlarms(fake.console, Array(5).fill([7, 0, 0])), /room for 4/);
 });
 
-test('alarms without the Alarm app', async () => {
-  const fake = await connected(code => code.includes('_a is not None') ? 'False\r\n' : '');
-  await assert.rejects(watch.alarms(fake.console), watch.NotAvailable);
+test('alarms without the Alarm app, or with an old one', async () => {
+  for (const [state, why] of [['none', /not enabled/], ['old', /newer build/]]) {
+    const fake = await connected(code => code.includes('AlarmApp') ? state + '\r\n' : '');
+    await assert.rejects(watch.alarms(fake.console), why);
+  }
 });
 
 test('formatDays', () => {

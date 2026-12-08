@@ -194,7 +194,18 @@ def test_alarms_without_app(monkeypatch):
     _fake_system(monkeypatch, [object()])
 
     async def go():
-        with pytest.raises(watch.NotAvailable):
+        with pytest.raises(watch.NotAvailable, match='not enabled'):
+            await watch.alarms(await session(FakeWatch()))
+    run(go())
+
+
+def test_alarms_with_an_old_app(monkeypatch):
+    class AlarmApp:
+        pass
+    _fake_system(monkeypatch, [AlarmApp()])
+
+    async def go():
+        with pytest.raises(watch.NotAvailable, match='newer build'):
             await watch.alarms(await session(FakeWatch()))
     run(go())
 
