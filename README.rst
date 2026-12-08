@@ -77,7 +77,8 @@ Community
 
 The wasp-os community is centred around the
 `github project <https://github.com/wasp-os/wasp-os>`_ and is
-supplemented with instant messaging in the
+supplemented with instant messaging in the #wearables channel of the
+`MicroPython Discord <https://micropython.org/discord>`_ and in the
 `#wasp-os:matrix.org <https://matrix.to/#/#wasp-os:matrix.org>`_
 channel. If you do not have a preferred Matrix chat client then we recommend
 trying out the
