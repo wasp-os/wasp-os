@@ -307,3 +307,26 @@ def test_low_battery(system):
         wasp.watch.off = False
         system._battery_low = False
     system.wake()
+
+def test_alarm_on_when_set(system):
+    """Setting an alarm switches it on; just opening one leaves it be."""
+    from apps.alarm import AlarmApp
+    app = AlarmApp()
+    system.switch(app)
+    app.num_alarms = 1
+    alarm = app.alarms[0]
+
+    app.page = 0
+    app._draw()
+    app.min_wid.value = 30
+    app.swipe((wasp.EventType.LEFT, 0, 0))
+    assert alarm[2] & 0x80
+
+    alarm[2] &= ~0x80
+    app.page = 0
+    app._draw()
+    app.swipe((wasp.EventType.LEFT, 0, 0))
+    assert not alarm[2] & 0x80
+
+    system.switch(system.quick_ring[0])
+    os.remove('alarms.txt')
