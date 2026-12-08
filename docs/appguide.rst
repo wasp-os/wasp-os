@@ -252,9 +252,12 @@ To launch the simulator:
 
 .. code-block:: sh
 
-    sh$ make sim
-    PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:wasp/boards/simulator:wasp \\
-    python3 -i wasp/boards/simulator/main.py
+    uv run make sim
+
+It starts with something like:
+
+.. code-block:: text
+
     MOTOR: set on
     BACKLIGHT: 2
     Watch is running, use Ctrl-C to stop
@@ -307,8 +310,8 @@ Try (with :ref:`wasptool<Main OS wasptool>` installed):
 
 .. code-block:: sh
 
-    sh$ wasptool exec myapp.py
-    sh$ wasptool eval "wasp.system.register(MyApp())"
+    wasptool exec myapp.py
+    wasptool eval "wasp.system.register(MyApp())"
 
 Code run this way stays in the REPL's global namespace, so the second command
 can use what the first one defined.
@@ -348,7 +351,7 @@ To copy your application to the external FLASH try:
 
 .. code-block:: sh
 
-    sh$ wasptool push myapp.py
+    wasptool push myapp.py
 
 At this point your application is stored on the external FLASH but it will
 not automatically be loaded. This requires you to update the ``main.py`` file
@@ -371,7 +374,7 @@ to the watch:
 
 .. code-block:: sh
 
-    sh$ wasptool push wasp/main.py main.py
+    wasptool push wasp/main.py main.py
 
 .. note::
 
@@ -393,13 +396,13 @@ To pre-compile your application:
 
 .. code-block:: sh
 
-    sh$ ./micropython/mpy-cross/mpy-cross -mno-unicode -march=armv7m myapp.py
+    ./micropython/mpy-cross/mpy-cross -mno-unicode -march=armv7m myapp.py
 
 To copy the binary to the wasp-os filesystem try:
 
 .. code-block:: sh
 
-    sh$ wasptool push myapp.mpy
+    wasptool push myapp.mpy
 
 At this point your application is stored on the external FLASH but it will
 not automatically be loaded but it can be imported using ``import myapp``.
@@ -448,13 +451,13 @@ To automatically have your uploaded application added to the software:
 
 .. code-block:: sh
 
-    sh$ wasptool push myapp.mpy apps/myapp.mpy
+    wasptool push myapp.mpy apps/myapp.mpy
 
 To delete a file from the device:
 
 .. code-block:: sh
 
-    sh$ wasptool eval "import os; os.remove('apps/myapp.mpy')"
+    wasptool eval "import os; os.remove('apps/myapp.mpy')"
 
 Application entry points
 ------------------------
