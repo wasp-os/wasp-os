@@ -125,3 +125,12 @@ def test_fetch_rejects(monkeypatch, body):
     monkeypatch.setattr(releases, '_get', lambda url, timeout=30: body)
     with pytest.raises(releases.ReleaseError):
         releases.fetch('https://example.org/releases.json')
+
+
+def test_latest_with():
+    import copy
+    manifest = copy.deepcopy(MANIFEST)
+    manifest['releases'][1]['boards']['pinetime']['files']['reloader'] = {}
+    assert releases.latest_with(manifest, 'pinetime', 'reloader')['version'] == '0.4-247-gbbbbbbb'
+    with pytest.raises(releases.ReleaseError):
+        releases.latest_with(manifest, 'p8', 'reloader')

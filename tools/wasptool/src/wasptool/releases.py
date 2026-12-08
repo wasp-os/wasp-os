@@ -81,6 +81,14 @@ def latest(manifest, board):
     return releases[0]
 
 
+def latest_with(manifest, board, role):
+    """The newest release with this file for the board."""
+    for r in manifest['releases']:
+        if role in r['boards'].get(board, {}).get('files', {}):
+            return r
+    raise ReleaseError(f'There is no {role} for the {board} in any build')
+
+
 def newer(manifest, version, board):
     """The releases for the board newer than version, newest first.
 

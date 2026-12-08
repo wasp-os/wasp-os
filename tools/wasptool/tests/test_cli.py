@@ -263,3 +263,128 @@ def test_update_for_another_board(update, capsys):
     # No build at all for the P8b
     code, flashed = update('0.4-200-gaaaaaaa', '--yes', '--board', 'p8b')
     assert code == 1
+
+
+def _seen(name, address='C7:00:00:00:00:01'):
+    import types
+    return (types.SimpleNamespace(name=name, address=address),
+            types.SimpleNamespace(local_name=name, service_uuids=[]))
+
+
+RELOADER = b'reloader' * 100
+
+
+@pytest.fixture
+def install(monkeypatch):
+    """Run "wasptool update" with no wasp-os watch in range, only the
+    watches given to it, recording what each update sends where."""
+    import contextlib
+    import copy
+    import types
+    from test_releases import MANIFEST, FIRMWARE
+    from wasptool import ble, releases
+
+    # Only the older release has a reloader, as on the site
+    manifest = copy.deepcopy(MANIFEST)
+    manifest['releases'][1]['boards']['pinetime']['files']['reloader-mcuboot'] = {
+        'name': 'reloader-mcuboot-pinetime-0.4-247-gbbbbbbb.zip'}
+
+    @contextlib.asynccontextmanager
+    async def session(args, resume=True):
+        raise ble.NotFound('Cannot find a wasp-os watch')
+        yield
+    sent = []
+
+    async def ota(args, package, installing=False):
+        sent.append((args.device, package.read()[:8], installing))
+
+    def download(m, release, board, role='firmware'):
+        if role == 'reloader-mcuboot':
+            assert release['version'] == '0.4-247-gbbbbbbb'
+            return RELOADER
+        return FIRMWARE
+
+    async def wait(address):
+        sent.append(('wait', address))
+        return types.SimpleNamespace(address='C7:00:00:00:00:02')
+    monkeypatch.setattr(cli, 'session', session)
+    monkeypatch.setattr(cli, '_ota', ota)
+    monkeypatch.setattr(cli, '_wait_for_bootloader', wait)
+    monkeypatch.setattr(releases, 'fetch', lambda url: dict(manifest, url=url))
+    monkeypatch.setattr(releases, 'download', download)
+
+    def run(watches, *argv):
+        async def scan(timeout=5.0):
+            return [(d, a, ble.state(d, a)) for d, a in watches]
+        monkeypatch.setattr(ble, 'scan', scan)
+        sent.clear()
+        with pytest.raises(SystemExit) as e:
+            cli.main(['update', *argv])
+        return e.value.code, sent
+    return run
+
+
+def test_install_from_the_bootloader(install, capsys):
+    code, sent = install([_seen('PineDFU')], '--yes')
+    assert code == 0
+    assert sent == [('C7:00:00:00:00:01', b'firmware', True)]
+    assert 'is a pinetime' in capsys.readouterr().out
+
+
+def test_install_over_infinitime(install, capsys):
+    code, sent = install([_seen('InfiniTime')], '--yes')
+    assert code == 0
+    # The reloader, then the firmware once wasp-bootloader shows up
+    assert sent == [('C7:00:00:00:00:01', b'reloader', True),
+                    ('wait', 'C7:00:00:00:00:01'),
+                    ('C7:00:00:00:00:02', b'firmware', True)]
+    assert 'replaces InfiniTime' in capsys.readouterr().out
+
+
+def test_install_board_from_the_name(install, capsys):
+    assert install([_seen('P8DFU')], '--yes')[0] == 0
+    assert 'is a p8' in capsys.readouterr().out
+    # A bootloader name that does not say
+    assert install([_seen('NitroDFU')], '--yes')[0] == 1
+    assert '--board' in capsys.readouterr().err
+    assert install([_seen('NitroDFU')], '--yes', '--board', 'pinetime')[0] == 0
+
+
+def test_install_check_and_ask(install, monkeypatch):
+    assert install([_seen('InfiniTime')], '--check') == (0, [])
+    monkeypatch.setattr('sys.stdin.isatty', lambda: True)
+    monkeypatch.setattr('builtins.input', lambda q: 'n')
+    assert install([_seen('PineDFU')]) == (1, [])
+
+
+def test_install_picks_one_watch(install, capsys):
+    two = [_seen('PineDFU'), _seen('InfiniTime', 'C7:00:00:00:00:09')]
+    assert install(two, '--yes')[0] == 1
+    assert 'more than one watch' in capsys.readouterr().err
+    code, sent = install(two, '--yes', '--device', 'C7:00:00:00:00:09')
+    assert code == 0 and sent[0] == ('C7:00:00:00:00:09', b'reloader', True)
+
+
+def test_install_nothing_to_install_on(install, capsys):
+    assert install([_seen('ATCdfu')], '--yes') == (1, [])
+    assert 'FitBootloaderDFU2.0.1.zip' in capsys.readouterr().err
+    assert install([], '--yes') == (1, [])
+    assert 'Cannot find a wasp-os watch' in capsys.readouterr().err
+
+
+def test_wait_for_bootloader(monkeypatch):
+    import asyncio
+    import types
+    from wasptool import dfu
+    found = [dfu.DfuError('none'), 'infinitime', 'bootloader']
+
+    async def find(address, timeout):
+        state = found.pop(0)
+        if isinstance(state, Exception):
+            raise state
+        return types.SimpleNamespace(address=state), state
+    monkeypatch.setattr(dfu, 'find', find)
+    monkeypatch.setattr(cli.asyncio, 'sleep', _no_sleep)
+    assert asyncio.run(cli._wait_for_bootloader('x')).address == 'bootloader'
+    with pytest.raises(dfu.DfuError):
+        asyncio.run(cli._wait_for_bootloader('x', timeout=0))

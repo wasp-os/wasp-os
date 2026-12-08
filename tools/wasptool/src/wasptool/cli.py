@@ -323,40 +323,53 @@ async def cmd_dafit(args):
           'wasptool scan', file=sys.stderr)
 
 
-async def _ota(args, package):
-    """Update the firmware from a DFU zip (a path, or a file object)."""
+async def _into_bootloader(args, tag):
+    """Check the package's board against the watch running wasp-os, and
+    restart it into its bootloader. Returns the watch's address."""
+    async with session(args, resume=False) as repl:
+        address = repl.stream.address
+        board = await watch.board(repl)
+        if tag and board and tag['board'] != board:
+            why = (f"{tag['board']}, but the watch is a {board}")
+            if not getattr(args, 'force', False):
+                raise watch.NotAvailable(
+                    f'This package is for the {why}: not sending it'
+                    + (' (--force sends it anyway)'
+                       if hasattr(args, 'force') else ''))
+            print(f'Sending a package for the {why}, as told',
+                  file=sys.stderr)
+        if getattr(args, 'wipe', False):
+            await watch.wipe(repl)
+            print(f'Wiped /flash on {repl.stream.name}: '
+                  'the new firmware formats it on its first boot', file=sys.stderr)
+        print(f'Rebooting {repl.stream.name} ({address}) into the bootloader',
+              file=sys.stderr)
+        await watch.reset(repl, bootloader=True)
+        await asyncio.sleep(0.5)
+    return address
+
+
+async def _ota(args, package, installing=False):
+    """Update the firmware from a DFU zip (a path, or a file object).
+
+    installing: the watch, args.device, does not run wasp-os, so there is
+    no console to put it into the bootloader with.
+    """
     image, init = dfu.read_package(package)
     mode, sd_size, bl_size = dfu.package_mode(package)
     tag = dfu.package_tag(package)
-    address = None
-    try:
-        async with session(args, resume=False) as repl:
-            address = repl.stream.address
-            board = await watch.board(repl)
-            if tag and board and tag['board'] != board:
-                why = (f"{tag['board']}, but the watch is a {board}")
-                if not getattr(args, 'force', False):
-                    raise watch.NotAvailable(
-                        f'This package is for the {why}: not sending it'
-                        + (' (--force sends it anyway)'
-                           if hasattr(args, 'force') else ''))
-                print(f'Sending a package for the {why}, as told',
-                      file=sys.stderr)
-            if getattr(args, 'wipe', False):
-                await watch.wipe(repl)
-                print(f'Wiped /flash on {repl.stream.name}: '
-                      'the new firmware formats it on its first boot', file=sys.stderr)
-            print(f'Rebooting {repl.stream.name} ({address}) into the bootloader',
-                  file=sys.stderr)
-            await watch.reset(repl, bootloader=True)
-            await asyncio.sleep(0.5)
-    except ble.NotFound:
-        # Perhaps it is in the bootloader already
-        print('No watch running wasp-os found, '
-              'looking for one in its bootloader', file=sys.stderr)
-        if args.device and args.device.count(':') == 5:
-            address = args.device
-    await asyncio.sleep(2)
+    if installing:
+        address = args.device
+    else:
+        try:
+            address = await _into_bootloader(args, tag)
+        except ble.NotFound:
+            # Perhaps it is in the bootloader already
+            print('No watch running wasp-os found, '
+                  'looking for one in its bootloader', file=sys.stderr)
+            address = (args.device if args.device
+                       and args.device.count(':') == 5 else None)
+        await asyncio.sleep(2)
 
     updater = dfu.Updater(address, image, init, progress_bar('Updating'),
                           mode, sd_size, bl_size)
@@ -368,13 +381,13 @@ async def _ota(args, package):
         target = getattr(updater, 'target', None)
         if target in ble.STATES:
             print(f'Found {ble.STATES[target]}', file=sys.stderr)
-        if (why := dfu.mismatch(kind, target)) and not args.device:
+        # Only a watch named by the user gets what it is given
+        if (why := dfu.mismatch(kind, target)) and not args.named:
             raise dfu.DfuError(why)
-        if kind == 'mcuboot' and target == 'infinitime':
+        if kind == 'mcuboot' and target == 'infinitime' and not installing:
             print('Installing wasp-bootloader over InfiniTime. The pine cone '
                   'on the watch turns white as it goes; when the wasp-os logo '
-                  'appears, send the firmware: wasptool ota '
-                  'wasp-os-<board>-<version>.zip',
+                  'appears, wasptool update installs wasp-os',
                   file=sys.stderr)
         await updater.run()
     finally:
@@ -393,10 +406,13 @@ def _confirm(question):
 
 async def cmd_update(args):
     manifest = releases.fetch(args.url)
-    async with session(args) as repl:
-        current = await watch.version(repl)
-        board = args.board or await watch.board(repl)
-        name, address = repl.stream.name, repl.stream.address
+    try:
+        async with session(args) as repl:
+            current = await watch.version(repl)
+            board = args.board or await watch.board(repl)
+            name, address = repl.stream.name, repl.stream.address
+    except ble.NotFound as e:
+        return await _install(args, manifest, e)
     if not board:
         raise watch.NotAvailable('Cannot tell which board the watch is: '
                                  'say so with --board')
@@ -427,6 +443,86 @@ async def cmd_update(args):
     # The watch we just talked to, without scanning again
     args.device = args.device or address
     await _ota(args, io.BytesIO(data))
+
+
+# How long the reloader may take to replace InfiniTime's bootloader
+RELOADER_TIMEOUT = 600
+
+
+async def _install(args, manifest, not_found):
+    """Install the latest build on a watch that does not run wasp-os: one
+    waiting in wasp-bootloader, or one running InfiniTime, which gets
+    wasp-bootloader first."""
+    print('No watch running wasp-os found, looking for one to install it on',
+          file=sys.stderr)
+    found = [f for f in await ble.scan()
+             if not args.device or ble.matches(f[0], f[1], args.device)]
+    ready = [f for f in found if f[2] in ('bootloader', 'infinitime')]
+    if not ready:
+        for _, _, state in found:
+            if state in ble.ADVICE:
+                raise watch.NotAvailable(f'Found {ble.STATES[state]}. '
+                                         + ble.ADVICE[state])
+        raise not_found
+    if len(ready) > 1:
+        raise watch.NotAvailable('There is more than one watch to install '
+                                 'wasp-os on: pick one with --device '
+                                 '(wasptool scan lists them)')
+    device, adv, state = ready[0]
+    name = device.name or adv.local_name or device.address
+    board = args.board or ble.board_of(device, adv)
+    if not board:
+        raise watch.NotAvailable(f'Cannot tell which board {name} is: '
+                                 'say so with --board')
+    target = releases.latest(manifest, board)
+    # The bootloader files are not in every release: take the newest
+    sources = {'firmware': target}
+    if state == 'infinitime':
+        sources = {'reloader-mcuboot': releases.latest_with(
+                       manifest, board, 'reloader-mcuboot'), **sources}
+    print(f'{name} ({device.address}) is a {board}, {ble.STATES[state]}; '
+          f'the latest build is {target["version"]} ({target["date"]})')
+    if state == 'infinitime':
+        print('Installing wasp-os replaces InfiniTime, in two steps: '
+              'wasp-bootloader, then wasp-os. Charge the watch fully first: '
+              'a sealed watch that runs out of power while installing is '
+              'hard to recover')
+    if args.check:
+        return
+    print()
+    if not args.yes and not _confirm(f'Install wasp-os {target["version"]} '
+                                     f'on {name}?'):
+        return 1
+
+    files = {}
+    for role, release in sources.items():
+        files[role] = releases.download(manifest, release, board, role)
+        print(f'Downloaded {releases.file_of(release, board, role)["name"]} '
+              f'({len(files[role]) // 1024} KB), its sha256 matches',
+              file=sys.stderr)
+    args.device = device.address
+    if state == 'infinitime':
+        await _ota(args, io.BytesIO(files['reloader-mcuboot']), installing=True)
+        print('Waiting for wasp-bootloader: the pine cone on the watch turns '
+              'white, then the wasp-os logo appears. This takes a few minutes',
+              file=sys.stderr)
+        args.device = (await _wait_for_bootloader(device.address)).address
+    await _ota(args, io.BytesIO(files['firmware']), installing=True)
+
+
+async def _wait_for_bootloader(address, timeout=RELOADER_TIMEOUT):
+    """The watch once wasp-bootloader advertises on it."""
+    deadline = time.monotonic() + timeout
+    while (left := deadline - time.monotonic()) > 0:
+        try:
+            device, state = await dfu.find(address, min(left, 30))
+        except dfu.DfuError:
+            continue
+        if state == 'bootloader':
+            return device
+        await asyncio.sleep(5)
+    raise dfu.DfuError('wasp-bootloader did not appear: if the watch shows '
+                       'the wasp-os logo, run wasptool update again')
 
 
 def parser():
@@ -536,7 +632,9 @@ def parser():
             'wipe /flash and restart; the watch formats it afresh')
 
     c = command('update', cmd_update,
-                'update the firmware to the latest published build')
+                'update the firmware to the latest published build, or '
+                'install it on a watch in wasp-bootloader or running '
+                'InfiniTime')
     c.add_argument('--check', action='store_true',
                    help="only show what's new, don't update")
     c.add_argument('-y', '--yes', action='store_true',
@@ -552,6 +650,8 @@ def parser():
 
 def main(argv=None):
     args = parser().parse_args(argv)
+    # update fills in args.device itself; remember what the user said
+    args.named = args.device
     logging.basicConfig(format='wasptool: %(message)s',
                         level=logging.DEBUG if args.verbose else logging.INFO)
     if not args.verbose:

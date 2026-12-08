@@ -26,7 +26,8 @@ uv tool install wasptool
 ```sh
 wasptool scan                       # the watches in range, and what to do with them
 wasptool info                       # version, battery, memory, ...
-wasptool update                     # update to the latest build, after asking
+wasptool update                     # update to the latest build, after asking;
+                                    # or install it over InfiniTime or in the bootloader
 wasptool update --check             # only show what's new
 wasptool rtc set                    # set the watch to this computer's time
 wasptool notify "Build" "Passed"    # show a notification
@@ -52,7 +53,9 @@ With more than one watch around, pick one with `--device NAME` or
 shared with Wi-Fi do, raise `--retries` (3 by default).
 
 `update` installs the latest build from https://wasp-os.org/builds/ after
-checking its sha256. Use `--url` to point it at another `releases.json`.
+checking its sha256. With no watch running wasp-os in range, it installs
+wasp-os on one waiting in its bootloader, or on a PineTime running
+InfiniTime, which gets wasp-bootloader first. Use `--url` to point it at another `releases.json`.
 
 ### Going back to an old build
 

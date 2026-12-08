@@ -8,8 +8,9 @@ Most people never need to build wasp-os: the latest build for each watch
 is on `wasp-os.org/builds <https://wasp-os.org/builds/>`_. A new watch
 takes two updates over the air, with no tools or disassembly: first the
 :ref:`wasp-bootloader<Installing wasp-bootloader>`, then
-:ref:`wasp-os itself<Installing wasp-os>`. From then on wasptool fetches
-and installs new builds by itself:
+:ref:`wasp-os itself<Installing wasp-os>`. On a PineTime that runs
+InfiniTime or waits in the wasp-bootloader, wasptool does both, and from
+then on it fetches and installs new builds by itself:
 
 .. code-block:: sh
 
@@ -226,24 +227,27 @@ Installing wasp-bootloader
 wasptool
 ~~~~~~~~
 
-From a computer with Bluetooth, wasptool installs the wasp-bootloader on a
-PineTime that runs InfiniTime:
+From a computer with Bluetooth, wasptool installs wasp-os on a PineTime
+that runs InfiniTime: the wasp-bootloader first, then wasp-os itself.
 
 * Ensure the watch is fully charged first. Running out of power during
   this process can brick sealed devices.
-* Download ``reloader-mcuboot-pinetime-<version>.zip`` (see
-  :ref:`Getting a build`) and wake the watch so that InfiniTime shows a
-  watch face.
-* Send the reloader:
+* Wake the watch so that InfiniTime shows a watch face, then run:
 
   .. code-block:: sh
 
-      uvx wasptool ota reloader-mcuboot-pinetime-<version>.zip
+      uvx wasptool update
 
-* The watch restarts into the reloader, which draws a small blue pine
-  cone that slowly turns white. Once it is done the watch shows the
-  wasp-os logo and waits in :ref:`OTA update mode<OTA update mode>` for
-  :ref:`wasp-os itself<Main OS wasptool>`.
+* wasptool downloads the reloader and wasp-os from
+  `wasp-os.org/builds <https://wasp-os.org/builds/>`_ and sends the
+  reloader. The watch restarts into it, and it draws a small blue pine
+  cone that slowly turns white; this takes a few minutes. Once the watch
+  shows the wasp-os logo, wasptool sends wasp-os itself.
+
+To send a reloader you have yourself instead, use
+``uvx wasptool ota reloader-mcuboot-pinetime-<version>.zip``. The watch
+then waits in :ref:`OTA update mode<OTA update mode>` for
+:ref:`wasp-os itself<Main OS wasptool>`.
 
 .. _Bootloader Gadgetbridge:
 
@@ -419,11 +423,12 @@ downloads the latest build for it and installs it:
 ``uv tool install wasptool`` installs it as a command. ``uv`` itself is
 `a single download <https://docs.astral.sh/uv/getting-started/installation/>`_.
 
-A watch that has only just got the wasp-bootloader has no wasp-os to ask
-yet: give wasptool the file (see :ref:`Getting a build`). The same goes for
-a build of your own (see :ref:`Building wasp-os from source`). If the
-watch is running wasp-os, the command puts it into
-:ref:`OTA update mode<OTA update mode>` first:
+``wasptool update`` also installs wasp-os on a watch that waits in
+:ref:`OTA update mode<OTA update mode>`, such as one that has just got the
+wasp-bootloader; it tells the board from the name the bootloader
+advertises. To install another build, such as one of your own (see
+:ref:`Building wasp-os from source`), give wasptool the file. If the watch
+is running wasp-os, the command puts it into OTA update mode first:
 
 .. code-block:: sh
 

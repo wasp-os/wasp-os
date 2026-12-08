@@ -43,14 +43,13 @@ STATES = {
     'dfu': 'a bootloader of some kind',
 }
 ADVICE = {
-    'bootloader': 'Send it wasp-os: wasptool ota '
-                  'wasp-os-<board>-<version>.zip, or wasptool update for '
-                  'the latest build',
-    'infinitime': 'Install wasp-bootloader first, with the reloader from a '
-                  'build: wasptool ota '
-                  'reloader-mcuboot-<board>-<version>.zip. Charge the '
-                  'watch fully before that: a sealed watch that runs out '
-                  'of power while installing is hard to recover',
+    'bootloader': 'Send it wasp-os: wasptool update installs the latest '
+                  'build, wasptool ota wasp-os-<board>-<version>.zip '
+                  'another one',
+    'infinitime': 'wasptool update installs wasp-bootloader and then '
+                  'wasp-os on it. Charge the watch fully before that: a '
+                  'sealed watch that runs out of power while installing '
+                  'is hard to recover',
     'atc': 'Send it the SoftDevice and bootloader packages, in this order: '
            'wasptool ota FitBootloaderDFU2.0.1.zip, then wasptool ota '
            'bootloader-daflasher-<board>-<version>.zip, which installs '
@@ -62,6 +61,9 @@ ADVICE = {
     'dfu': 'Not a wasp-os or InfiniTime bootloader: wasptool ota sends to '
            'it only when told its name or address',
 }
+
+# The board a watch is, by the name it advertises outside wasp-os
+BOARDS = {'PineDFU': 'pinetime', 'P8DFU': 'p8', 'InfiniTime': 'pinetime'}
 
 log = logging.getLogger(__name__)
 
@@ -168,6 +170,15 @@ def state(device, adv):
         return 'dfu'
     if DAFIT_SERVICE in adv.service_uuids:
         return 'dafit'
+    return None
+
+
+def board_of(device, adv):
+    """The board a watch in a bootloader or running InfiniTime is, or
+    None if its name does not say."""
+    for name in (device.name, adv.local_name):
+        if name in BOARDS:
+            return BOARDS[name]
     return None
 
 
