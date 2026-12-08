@@ -11,7 +11,7 @@ dependencies = [
 
 [project.urls]
 Homepage = "https://github.com/wasp-os/wasp-os"
-Source = "https://github.com/wasp-os/wasp-os/tree/master/tools/wasptool"
+Source = "https://github.com/wasp-os/wasp-os/tree/main/tools/wasptool"
 Issues = "https://github.com/wasp-os/wasp-os/issues"
 
 [project.scripts]
