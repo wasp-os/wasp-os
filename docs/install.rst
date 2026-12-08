@@ -63,32 +63,6 @@ gcc-arm-none-eabi 13.2 and picolibc 1.8.6. On Debian or Ubuntu:
     link time optimization is enabled during the MicroPython build
     (LTO is enabled by default).
 
-Install prerequisites via Docker
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-.. note::
-
-    For the Docker-based setup, an x86 host machine running Linux with Xorg is
-    assumed.  Other setups may require some patching for now.
-
-To build or flash wasp-os with Docker, ensure `Docker is installed and set up
-<https://docs.docker.com/engine/install/>`_.
-Then, run the following commands from within the project's root path:
-
-.. code-block:: sh
-
-    make build-docker-image
-    make run-docker-image
-
-This will build the wasp-os Docker image locally and launch an interactive
-container from it.  The Docker container runs BASH from the project's root path
-and all ``make`` commands should be usable from this shell, including ``make
-sim`` and ``make check``.
-
-Commands that interact with Bluetooth, such as ``wasptool``, require that
-Bluetooth is enabled in the host OS.  Bluetooth devices will then be accessible
-from within the Docker container.
-
 Install prerequisites via Nix
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
