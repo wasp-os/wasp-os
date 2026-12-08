@@ -157,7 +157,7 @@ class AlarmApp:
     def tick(self, ticks):
         """Notify the application that its periodic tick is due."""
         if self.page == _RINGING_PAGE:
-            wasp.watch.vibrator.pulse(duty=50, ms=500)
+            wasp.watch.vibrator.pulse(duty=100, ms=500)
             wasp.system.keep_awake()
         else:
             wasp.system.bar.update()
