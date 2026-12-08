@@ -43,15 +43,18 @@ STATES = {
     'dfu': 'a bootloader of some kind',
 }
 ADVICE = {
-    'bootloader': 'Send it wasp-os: wasptool ota micropython.zip, or '
-                  'wasptool update for the latest build',
+    'bootloader': 'Send it wasp-os: wasptool ota '
+                  'wasp-os-<board>-<version>.zip, or wasptool update for '
+                  'the latest build',
     'infinitime': 'Install wasp-bootloader first, with the reloader from a '
-                  'build: wasptool ota reloader-mcuboot.zip. Charge the '
+                  'build: wasptool ota '
+                  'reloader-mcuboot-<board>-<version>.zip. Charge the '
                   'watch fully before that: a sealed watch that runs out '
                   'of power while installing is hard to recover',
     'atc': 'Send it the SoftDevice and bootloader packages, in this order: '
            'wasptool ota FitBootloaderDFU2.0.1.zip, then wasptool ota '
-           'bootloader-daflasher.zip, which installs wasp-bootloader',
+           'bootloader-daflasher-<board>-<version>.zip, which installs '
+           'wasp-bootloader',
     'dafit': "Install atc1441's bootloader first: wasptool dafit "
              'DaFitBootloader23Hacked.bin. Charge the watch fully before '
              'that: a sealed watch that runs out of power while installing '

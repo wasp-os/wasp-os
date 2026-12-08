@@ -102,9 +102,10 @@ def read_package(path):
 def package_mode(path):
     """What a DFU zip updates: (mode, SoftDevice size, bootloader size).
 
-    An application package is the usual micropython.zip. A SoftDevice and
-    bootloader package, such as bootloader-daflasher.zip, carries the
-    sizes of the two in its manifest.
+    An application package is wasp-os-<board>-<version>.zip. A SoftDevice
+    and bootloader package, such as
+    bootloader-daflasher-<board>-<version>.zip, carries the sizes of the
+    two in its manifest.
     """
     if hasattr(path, 'seek'):
         path.seek(0)
@@ -131,20 +132,22 @@ def mismatch(kind, target):
         if target == 'infinitime':
             return ('This is a SoftDevice and bootloader package, which '
                     "InfiniTime's bootloader cannot take: send "
-                    'reloader-mcuboot.zip instead')
+                    'reloader-mcuboot-<board>-<version>.zip instead')
         return None
     if target == 'atc':
         return ("atc1441's bootloader is a step on the way from the stock "
                 'firmware: send it FitBootloaderDFU2.0.1.zip, then '
-                'bootloader-daflasher.zip, before the firmware')
+                'bootloader-daflasher-<board>-<version>.zip, before the '
+                'firmware')
     if kind == 'mcuboot' and target == 'bootloader':
         return ('This is a reloader for a watch running InfiniTime, but the '
-                'watch has wasp-bootloader: send it micropython.zip, or '
-                'reloader.zip to update the bootloader')
+                'watch has wasp-bootloader: send it '
+                'wasp-os-<board>-<version>.zip, or '
+                'reloader-<board>-<version>.zip to update the bootloader')
     if kind == 'application' and target == 'infinitime':
         return ('This image is for wasp-bootloader, but the watch runs '
                 'InfiniTime: install wasp-bootloader first, with '
-                'reloader-mcuboot.zip')
+                'reloader-mcuboot-<board>-<version>.zip')
     if target == 'dfu':
         return ('This bootloader is neither wasp-bootloader nor InfiniTime: '
                 'pass its name or address with -d to send to it anyway')

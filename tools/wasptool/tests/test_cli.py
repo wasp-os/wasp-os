@@ -200,7 +200,7 @@ def test_ota_refuses_the_wrong_image(steps, capsys):
     from wasptool import dfu
     steps.fake.target = 'infinitime'
     assert steps('ota', 'micropython.zip') == (1, ['bootloader'])
-    assert 'reloader-mcuboot.zip' in capsys.readouterr().err
+    assert 'reloader-mcuboot-' in capsys.readouterr().err
     steps.fake.image = dfu.MCUBOOT_MAGIC + b'\0' * 28
     assert steps('ota', 'reloader-mcuboot.zip') == (0, ['bootloader', 'bootloader', 'dfu'])
     assert 'wasp-bootloader over InfiniTime' in capsys.readouterr().err
@@ -244,7 +244,7 @@ def test_ota_sd_bl_package(steps, capsys):
     # Not to InfiniTime
     steps.fake.target = 'infinitime'
     assert steps('ota', 'bootloader-daflasher.zip')[0] == 1
-    assert 'reloader-mcuboot.zip' in capsys.readouterr().err
+    assert 'reloader-mcuboot-' in capsys.readouterr().err
 
 
 def test_dafit_command_is_there():

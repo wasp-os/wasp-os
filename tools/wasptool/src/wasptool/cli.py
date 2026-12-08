@@ -373,7 +373,8 @@ async def _ota(args, package):
         if kind == 'mcuboot' and target == 'infinitime':
             print('Installing wasp-bootloader over InfiniTime. The pine cone '
                   'on the watch turns white as it goes; when the wasp-os logo '
-                  'appears, send the firmware: wasptool ota micropython.zip',
+                  'appears, send the firmware: wasptool ota '
+                  'wasp-os-<board>-<version>.zip',
                   file=sys.stderr)
         await updater.run()
     finally:
@@ -521,7 +522,8 @@ def parser():
                 "install atc1441's bootloader over the stock Da Fit firmware")
     c.add_argument('file', help='DaFitBootloader23Hacked.bin')
 
-    c = command('ota', cmd_ota, 'update the firmware (micropython.zip)')
+    c = command('ota', cmd_ota, 'update the firmware from a DFU zip, such '
+                'as wasp-os-<board>-<version>.zip')
     c.add_argument('file')
     c.add_argument('--force', action='store_true',
                    help='send a package built for another board')

@@ -35,8 +35,8 @@ wasptool alarm set 7:30 --days weekdays   # add one, or change the one at 7:30
 wasptool alarm unset 7:30           # remove it ("all" removes them all)
 wasptool face                       # the watch faces, * marks the one in use
 wasptool face PixelClock            # use another one
-wasptool ota micropython.zip        # update the firmware from a file
-wasptool ota reloader-mcuboot.zip   # install the wasp-os bootloader on a watch running InfiniTime
+wasptool ota wasp-os-pinetime-*.zip # update the firmware from a file
+wasptool ota reloader-mcuboot-*.zip # install the wasp-os bootloader on a watch running InfiniTime
 wasptool push apps/snake.py         # copy a file to the watch
 wasptool pull alarms.txt            # and back
 wasptool eval "print(wasp.watch.battery.voltage_mv())"
@@ -66,7 +66,7 @@ first, and the old build formats it on its first boot.
 A Colmi P8 or P8b on the stock Da Fit firmware takes its first update over Da
 Fit's own protocol: `wasptool dafit DaFitBootloader23Hacked.bin` sends
 atc1441's bootloader, after which `ota` sends FitBootloaderDFU2.0.1.zip,
-then bootloader-daflasher.zip, then the wasp-os firmware. The two helper
+then bootloader-daflasher-p8-<version>.zip, then the wasp-os firmware. The two helper
 files are in atc1441's DaFlasherFiles repository.
 
 ## How it works
