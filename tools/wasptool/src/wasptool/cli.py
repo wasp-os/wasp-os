@@ -208,10 +208,10 @@ async def cmd_alarm(args):
             if args.time == 'all':
                 kept = []
             else:
-                time = parse_time(args.time)
-                kept = [a for a in alarms if a[:2] != time]
+                kept = [a for a in alarms if a[:2] != args.time]
                 if len(kept) == len(alarms):
-                    print(f'There is no alarm at {args.time}', file=sys.stderr)
+                    print('There is no alarm at {}:{:02d}'.format(*args.time),
+                          file=sys.stderr)
                     return 1
             alarms = kept
         if args.action != 'list':
@@ -579,7 +579,8 @@ def parser():
     a = alarm.add_parser('unset', help='remove the alarm at that time',
                          description='Remove the alarm at that time.',
                          parents=[common])
-    a.add_argument('time', help="for example 7:30, or 'all'")
+    a.add_argument('time', help="for example 7:30, or 'all'",
+                   type=lambda t: t if t == 'all' else parse_time(t))
 
     c = command('face', cmd_face, 'show the watch faces, or choose one')
     c.add_argument('name', nargs='?', help='the watch face to use')

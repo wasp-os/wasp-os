@@ -388,3 +388,10 @@ def test_wait_for_bootloader(monkeypatch):
     assert asyncio.run(cli._wait_for_bootloader('x')).address == 'bootloader'
     with pytest.raises(dfu.DfuError):
         asyncio.run(cli._wait_for_bootloader('x', timeout=0))
+
+
+def test_alarm_unset_checks_the_time(capsys):
+    # Before connecting to anything
+    with pytest.raises(SystemExit) as e:
+        cli.main(['alarm', 'unset', '7:75'])
+    assert e.value.code == 2 and 'not a time of day' in capsys.readouterr().err
