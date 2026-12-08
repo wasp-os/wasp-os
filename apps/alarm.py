@@ -229,6 +229,7 @@ class AlarmApp:
 
     def _save_alarm(self):
         alarm = self.alarms[self.page]
+        old = bytes(alarm)
         alarm[_HOUR_IDX] = self.hours_wid.value
         alarm[_MIN_IDX] = self.min_wid.value
         for day_idx, day_btn in enumerate(self.day_btns):
@@ -236,6 +237,9 @@ class AlarmApp:
                 alarm[_ENABLED_IDX] |= 1 << day_idx
             else:
                 alarm[_ENABLED_IDX] &= ~(1 << day_idx)
+        # An alarm that was just set is one that should ring
+        if bytes(alarm) != old:
+            alarm[_ENABLED_IDX] |= _IS_ACTIVE
 
         self.page = _HOME_PAGE
 
