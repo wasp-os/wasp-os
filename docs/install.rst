@@ -4,10 +4,495 @@ Installation Guide
 .. contents::
    :local:
 
+Most people never need to build wasp-os: the latest build for each watch
+is on `wasp-os.org/builds <https://wasp-os.org/builds/>`_. A new watch
+takes two updates over the air, with no tools or disassembly: first the
+:ref:`wasp-bootloader<Installing wasp-bootloader>`, then
+:ref:`wasp-os itself<Installing wasp-os>`. From then on wasptool fetches
+and installs new builds by itself:
+
+.. code-block:: sh
+
+    uvx wasptool update
+
+:ref:`Device Support` says how to install on each watch.
+:ref:`Building wasp-os from source` is for when you want to change wasp-os
+or pick your own apps.
+
+.. _Device Support:
+
+Device Support
+--------------
+
+Wasp-os can run on multiple devices and, in time, will hopefully be ported to
+many more.
+
+In terms of deciding which device to buy we can suggest two criteria to help.
+
+The first is simply based on aesthetic appeal. A watch is something that you
+take everywhere and sits somewhere between clothing and jewellery. That means
+it is important to choose a device that feels good on the wrist and
+looks right when you glance at it. Aesthetics matter!
+
+The second criteria is more subtle. In most cases, there is not really many
+important technical differences between the devices. They all use a Nordic
+chipset and have the same display controller running a 240x240 panel. So the
+second criteria is not technical, it is about community. The Pine64 PineTime is
+unique among the devices supported by wasp-os because it is intended that the
+watch be used to run a variety of different open source or free software
+operating systems. By manufacturing a watch with the intention that it be
+hacked every which way from Sunday then we get a bigger, stronger community
+focused on the PineTime. There is a vibrant support forum, multiple different
+OS developers (who share ideas and knowledge even when hacking on very different
+code bases) combined with a `near complete set of hardware documentation
+<https://wiki.pine64.org/index.php/PineTime>`_.
+
+There's definitely a lot of fun to be had buying something off-the-shelf and
+hacking it to become something the manufacturer never intended. We know this
+because we've done it! However there is also enormous benefit from
+participating in a community, especially if you enjoy working with or learning
+from other developers. Devices that can repurposed to run wasp-os are often
+only sold for short periods and may experience undocumented technical changes
+between manufacturing runs that can cause compatibility problems. This makes it
+hard for a large community to form around these devices.
+
+Thus the second criteria it to think about your own needs and abilities. If
+you want to enjoy the social and community aspects of working together on open
+source watch development then you should look very closely at the PineTime.
+
+Pine64 PineTime
+~~~~~~~~~~~~~~~
+
+`Pine64 PineTime <https://www.pine64.org/pinetime/>`_ is a square smart watch
+based on an nRF52832 SoC and includes a 240x240 colour display with touch
+screen, a step counter and a heart rate sensor.
+
+wasp-os can be installed directly from the factory default operating
+system using an over-the-air update with no tools or disassembly
+required. wasptool, from a computer with Bluetooth, or Gadgetbridge for
+Android can be used to install both the
+:ref:`wasp-bootloader<Installing wasp-bootloader>` and the
+:ref:`main OS image<Installing wasp-os>`.
+
+.. note::
+
+    The early adopter PineTime Developer Edition came pre-programmed
+    with a proprietary test firmware rather than the current factory
+    default OS. If you have an early adopter unit then it will appear
+    in the device list as *Y7S*. In this case the process needed for an
+    OTA update is different. Use DaFlasher for Android to install both
+    the :ref:`wasp-bootloader<Bootloader DaFlasher>` and the
+    :ref:`main OS image<Main OS DaFlasher>`.
+
+The `developer edition <https://store.pine64.org/?product=pinetime-dev-kit>`_
+comes without the case glued shut. This allows access to the Serial Wire
+Debug (SWD) pins which can make debugging easier. On developer edition
+devices it is also possible to install the wasp-bootloader using an
+:ref:`SWD programmer<Bootloader SWD>`.
+
+The wasp-os simulator
+~~~~~~~~~~~~~~~~~~~~~
+
+The simulator allows you to run wasp-os programs using the Python
+interpreter included with your host operating system. The simulator
+provides a 240x240 colour display together with a touch screen and a
+physical button, all of which appears as a window on your host computer.
+
+The simulator has large quantities of memory and, whilst useful for
+exploring wasp-os and testing your programs are syntactically correct,
+it is not a substitute for testing on real hardware. See
+:ref:`Testing on the simulator` for more details on how to use the
+simulator. It runs from a checkout of the source, see
+:ref:`Building wasp-os from source`:
+
+.. code-block:: sh
+
+    uv run make sim
+
+Colmi P8
+~~~~~~~~
+
+The `Colmi P8 <https://www.colmi.com/products/p8-smartwatch>`_ is an almost
+square smart watch based on an nRF52832 SoC and includes a 240x240 colour
+display with touch screen, a step counter and a heart rate sensor.
+
+.. warning::
+
+    The P8 has multiple hardware revisions and the newest version (the
+    one that includes a magnetic charger) uses a different and,
+    currently, unsupported step counter module. The new models will
+    boot wasp-os successfully but the step counter application will
+    be disabled and cannot function.
+
+    The newer "Colmi P8 Plus" is based on the GR5515 instead of NRF52832
+    and is currently unsupported.
+
+DaFlasher for Android can be used to install both the
+:ref:`wasp-bootloader<Bootloader DaFlasher>` and the
+:ref:`main OS image<Main OS DaFlasher>`. No tools or disassembly is
+required.
+
+Senbono K9
+~~~~~~~~~~
+
+The Senbono K9 is a circular smart watch based on an nRF52832 SoC and includes
+with a square 240x240 colour with a touch screen, a step counter and a heart
+rate sensor.
+
+The wasp-os port for Senbono K9 does not, at this point, include a driver for
+the touch screen because the protocol has not yet been reverse engineered. The
+touch screen enumerates via I2C at address 70d (0x46) and the interrupt can
+be used to detect touch screen activity but the touch coordinates cannot be
+read from the hardware. Currently the touch screen can only act as a
+multi-function button and can be used to cycle through the quick ring and
+display notifications. This makes the device usable but not fully featured.
+
+Note also that the to conceal the square display within the circular face this
+device has a heavily tinted filter over the display. This improves the look of
+the device but also significantly dims the backlight making it difficult to
+read the display in strong sunlight.
+
+DaFlasher for Android can be used to install both the
+:ref:`wasp-bootloader<Bootloader DaFlasher>` and the
+:ref:`main OS image<Main OS DaFlasher>`. No tools or disassembly is required.
+
+.. note::
+
+    The K9 is not currently built: it has no board definition for upstream
+    MicroPython yet (the PineTime's in ``wasp/boards/pinetime/micropython``
+    is the model to follow). Older releases support it.
+
+.. _Getting a build:
+
+Getting a build
+---------------
+
+`wasp-os.org/builds <https://wasp-os.org/builds/>`_ has the latest build
+for each supported watch. Its files carry the board and the version in
+their names:
+
+* ``wasp-os-<board>-<version>.zip``: wasp-os itself, see
+  :ref:`Installing wasp-os`.
+* ``reloader-mcuboot-<board>-<version>.zip``: installs the wasp-bootloader
+  on a PineTime that runs InfiniTime.
+* ``reloader-<board>-<version>.zip``: updates the wasp-bootloader on a
+  watch that has it already.
+* ``bootloader-daflasher-<board>-<version>.zip``: installs the
+  wasp-bootloader with DaFlasher.
+* ``bootloader.hex``: the wasp-bootloader and the SoftDevice, for an
+  :ref:`SWD programmer<Bootloader SWD>`.
+
+Builds from before December 2026 called these ``micropython.zip``,
+``reloader-mcuboot.zip`` and so on. On a watch that runs wasp-os,
+``wasptool update`` downloads the right build itself, so there is nothing
+to download by hand. Older releases, back to 0.4, are on
+`GitHub <https://github.com/wasp-os/wasp-os/releases>`_.
+
+Every change to wasp-os is also built by its continuous integration (CI).
+Those builds are less tested than the published ones. To try one, log in
+to GitHub, open the
+`latest successful run <https://github.com/wasp-os/wasp-os/actions?query=is%3Asuccess+branch%3Amain+workflow%3Abinary>`_
+and download its artifacts. A fork of wasp-os on GitHub builds its own
+changes the same way.
+
+.. warning::
+
+    If you have a sealed device (e.g. no means to debrick your watch using
+    an SWD debug probe) then be aware that, because CI builds are cutting
+    edge, there is a small risk of bricking. In particular it is
+    strongly recommended not to install the bootloader from the CI builds
+    on sealed devices. Instead use the bootloader from a published build.
+    If in doubt... wait!
+
+.. _Installing wasp-bootloader:
+
+Installing wasp-bootloader
+--------------------------
+
+.. note::
+
+    This step is only for a watch that still runs InfiniTime (or another
+    mcuboot-based firmware). A watch that already runs wasp-os has the
+    wasp-bootloader: skip to :ref:`Installing wasp-os` and send
+    ``wasp-os-pinetime-<version>.zip`` only.
+    ``reloader-mcuboot-pinetime-<version>.zip`` is built to run under mcuboot;
+    sent through the wasp-bootloader it is written to the application area, the bootloader jumps into it, the watchdog restarts the watch, and
+    the bootloader logo repeats. Holding the button while the watch
+    restarts keeps the bootloader in OTA update mode, where
+    ``wasp-os-pinetime-<version>.zip`` can be sent again.
+
+.. _Bootloader wasptool:
+
+wasptool
+~~~~~~~~
+
+From a computer with Bluetooth, wasptool installs the wasp-bootloader on a
+PineTime that runs InfiniTime:
+
+* Ensure the watch is fully charged first. Running out of power during
+  this process can brick sealed devices.
+* Download ``reloader-mcuboot-pinetime-<version>.zip`` (see
+  :ref:`Getting a build`) and wake the watch so that InfiniTime shows a
+  watch face.
+* Send the reloader:
+
+  .. code-block:: sh
+
+      uvx wasptool ota reloader-mcuboot-pinetime-<version>.zip
+
+* The watch restarts into the reloader, which draws a small blue pine
+  cone that slowly turns white. Once it is done the watch shows the
+  wasp-os logo and waits in :ref:`OTA update mode<OTA update mode>` for
+  :ref:`wasp-os itself<Main OS wasptool>`.
+
+.. _Bootloader Gadgetbridge:
+
+Gadgetbridge for Android
+~~~~~~~~~~~~~~~~~~~~~~~~
+
+For Pine64 PineTime devices running Infinitime then Gadgetbridge for Android
+can be used to install wasp-bootloader:
+
+* Ensure the watch is fully charged before attempting to install the
+  wasp-bootloader. Running out of power during this process can brick
+  sealed devices.
+* Copy ``reloader-mcuboot-pinetime-<version>.zip`` (see :ref:`Getting a build`) to
+  your Android device and download
+  `Gadgetbridge <https://f-droid.org/en/packages/nodomain.freeyourgadget.gadgetbridge/>`_
+  for Android if you do not already have it.
+* Wake the device so that InfiniTime is showing a watch face.
+* Connect to the *InfiniTime* device using Gadgetbridge, tap on the "+" button on the
+  bottom right of the screen to add a new device, *InfiniTime* should be detected.
+* Tap on it and Gadgetbridge will pair and connect to your device. Use the file browser
+  application and find and send ``reloader-mcuboot-pinetime-<version>.zip``
+  to the device.
+* When the progress meter reaches 100% Gadgetbridge will disconnect
+  and the watch will reboot.
+* The watch will boot the reloader application which draws a small blue
+  pine cone in the centre of the screen. The pine cone acts a progress
+  meter and will slowly become white. Once the update is complete the
+  watch will show the wasp-os logo and an additional on-screen prompt.
+
+.. image:: https://img.youtube.com/vi/lPasAt1LJmo/0.jpg
+   :target: https://www.youtube.com/watch?v=lPasAt1LJmo
+   :alt: Over-the-air update from Infinitime to wasp-os
+   :width: 320
+   :height: 240
+
+`Over-the-air update from Infinitime to wasp-os <https://www.youtube.com/watch?v=lPasAt1LJmo>`_
+
+.. note::
+
+    If you want to restore the PineTime factory firmware then you can
+    use Gadgetbridge to do this. Perform a long press reset and then
+    use Gadgetbridge to send ``reloader-factory-pinetime-<version>.zip`` to the *PineDFU*
+    device. GadgetBridge may list *PINE DFU* as an unsupported device.
+    See the work around at the end of
+    :ref:`main OS image<Main OS Gadgetbridge>`.
+
+.. _Bootloader DaFlasher:
+
+DaFlasher for Android
+~~~~~~~~~~~~~~~~~~~~~
+
+To install the bootloader using DaFlasher for Android:
+
+* Ensure the watch is fully charged before attempting to install the
+  wasp-bootloader. Running out of power during this process can brick
+  sealed devices.
+* Download and install
+  `DaFlasher <https://play.google.com/store/apps/details?id=com.atcnetz.paatc.patc>`_
+  and copy the DaFlasher bootloaders to your Android device. You will need
+  `DaFitBootloader23Hacked.bin <https://github.com/atc1441/DaFlasherFiles/blob/master/DaFitBootloader23Hacked.bin>`_ and
+  `FitBootloaderDFU2.0.1.zip <https://github.com/atc1441/DaFlasherFiles/blob/master/FitBootloaderDFU2.0.1.zip>`_.
+* Copy ``bootloader-daflasher-<board>-<version>.zip`` (see :ref:`Getting a build`) to your Android device.
+* Open the app and connect to the device (e.g. *Y7S* if you have a developer
+  edition PineTime).
+* Read the disclaimer carefully, then click **Ok**.
+  PineTime).
+* Click **Select file** and choose ``DaFitBootloader23Hacked.bin``, then wait
+  for the payload to be transferred and for the install process to complete
+  on the watch (leaving three coloured squares on the display).
+* Press the Back button to return to the scanner and connect to the device.
+  The device name will have changed to *ATCdfu*.
+* Click **Do DFU Update**.
+* Click **Select DFU file** and select ``FitBootloaderDFU2.0.1.zip``, then wait
+  for the payload to transfer and the update to take place. The watch should
+  be showing a single red square which is captioned *ATCnetz.de*.
+* Click **Select DFU file** again and select
+  ``bootloader-daflasher-<board>-<version>.zip``. Once the update is complete the watch will
+  show the wasp-os logo and some additional on-screen prompt.
+
+It is important to ensure that both ``bootloader-daflasher-<board>-<version>.zip``
+and ``wasp-os-<board>-<version>.zip`` match the device you are installing
+for; check the board in their names. The bootloader does not check;
+``wasptool ota`` does, for packages built since December 2026, which carry
+the board they are for.
+
+An end-to-end video of the above process (and the final install of wasp-
+os) is also available:
+
+.. image:: https://img.youtube.com/vi/VJoDtMy-4pk/0.jpg
+   :target: https://www.youtube.com/watch?v=VJoDtMy-4pk
+   :alt: Installing MicroPython on a Colmi P8 smart watch using DaFlasher
+   :width: 320
+   :height: 240
+
+`Installing MicroPython on a Colmi P8 smart watch using DaFlasher <https://www.youtube.com/watch?v=VJoDtMy-4pk>`_
+
+.. warning::
+
+    The first step cannot be reversed. Once ``DaFitBootloader23Hacked.bin``
+    has been installed the factory firmware will be permanently removed
+    from the device.
+
+    Although it is not possible to restore the factory firmware it is
+    possible to switch back to Softdevice 5.0.1 and/or Softdevice 2.0.1
+    on order to run alternative firmwares such as
+    `ATCwatch <https://github.com/atc1441/ATCwatch>`_. The zip updates
+    in `DaFlasherFiles <https://github.com/atc1441/DaFlasherFiles>`_ cannot
+    be applied directly but we can return to the DaFlasher bootloaders
+    by installing
+    `DS-D6-adafruit-back-to-desay-sd132v201.zip <https://github.com/fanoush/ds-d6/blob/master/micropython/DS-D6-adafruit-back-to-desay-sd132v201.zip>`_
+    followed by
+    `ATCdfuFromSD2toSD5.zip <https://github.com/atc1441/DaFlasherFiles/blob/master/ATCdfuFromSD2toSD5.zip>`_
+
+.. _Bootloader SWD:
+
+Using an SWD programmer
+~~~~~~~~~~~~~~~~~~~~~~~
+
+There are many different SWD programmers that can be used to install
+wasp-bootloader. Use the
+`PineTime SWD programming guide <https://wiki.pine64.org/index.php/Reprogramming_the_PineTime>`_
+to lookup the specific instructions for your programmer.
+
+Use the SWD programmer to install ``bootloader.hex`` to the device.
+This file is an Intel HEX file containing both the bootloader and the Nordic
+SoftDevice. Once the bootloader is installed the watch will boot, display a
+logo and wait for a OTA update.
+
+.. note::
+
+    If you have a new device then it may have been delivered with flash
+    protection enabled. You must disable the flash protection before trying to
+    program it.
+
+    Be careful to disconnect cleanly from the debug software since just pulling
+    out the SWD cable will mean the nRF52 will still believe it is being
+    debugged (which harms battery life because the device won't properly enter
+    deep sleep states).
+
+.. _Installing wasp-os:
+
+Installing wasp-os
+------------------
+
+.. note::
+
+    Updating from wasp-os 0.4 or an earlier build? The filesystem on the
+    watch is reformatted on the first boot, because LittleFS now uses the
+    flash chip's 4 KiB blocks. Copy anything you want to keep off ``/flash``
+    first (``wasptool pull``), and expect the default ``main.py``
+    afterwards.
+
+    Going back the other way needs a step more: an older build hangs at
+    "Mount FS" on the new filesystem instead of reformatting it. Wipe the
+    filesystem from the running watch first, then flash the older build,
+    which formats the empty chip on its first boot::
+
+        wasptool ota --wipe micropython.zip
+
+.. _Main OS wasptool:
+
+wasptool
+~~~~~~~~
+
+On a watch that runs wasp-os, wasptool asks the watch which board it is,
+downloads the latest build for it and installs it:
+
+.. code-block:: sh
+
+    uvx wasptool update
+
+``uvx`` runs wasptool straight from `PyPI <https://pypi.org/project/wasptool/>`_;
+``uv tool install wasptool`` installs it as a command. ``uv`` itself is
+`a single download <https://docs.astral.sh/uv/getting-started/installation/>`_.
+
+A watch that has only just got the wasp-bootloader has no wasp-os to ask
+yet: give wasptool the file (see :ref:`Getting a build`). The same goes for
+a build of your own (see :ref:`Building wasp-os from source`). If the
+watch is running wasp-os, the command puts it into
+:ref:`OTA update mode<OTA update mode>` first:
+
+.. code-block:: sh
+
+    uvx wasptool ota wasp-os-pinetime-<version>.zip
+
+A full update takes a little over three minutes. If the watch is already in
+OTA update mode (it advertises as *PineDFU*), the same command finds it there
+and goes straight to the upload. With more than one watch around, pick one
+with ``--device`` and its name or Bluetooth address (``wasptool scan`` lists
+them).
+
+wasptool exits with a non-zero status if the update fails. A failed update
+leaves the watch in OTA update mode, so you can simply try again.
+
+.. _Main OS Gadgetbridge:
+
+Gadgetbridge for Android
+~~~~~~~~~~~~~~~~~~~~~~~~
+
+To install the main firmware using Gadgetbridge for Android:
+
+* Copy ``wasp-os-<board>-<version>.zip`` (see :ref:`Getting a build`) to
+  your Android device and download
+  `Gadgetbridge <https://f-droid.org/en/packages/nodomain.freeyourgadget.gadgetbridge/>`_
+  for Android if you do not already have it.
+* Ensure the watch is running in :ref:`OTA update mode<OTA update mode>`.
+* Connect to the device (e.g. *PineDFU* if you have a PineTime) using
+  Gadgetbridge, use the file browser application and send ``wasp-os-<board>-<version>.zip`` to the 
+  device.
+* When the upload is complete the watch will reboot and launch the digital
+  clock application.
+
+.. note::
+
+    GadgetBridge may list PINE DFU as an unsupported device. This prevents users from 
+    sending the ``wasp-os-<board>-<version>.zip`` file to the device. Do the following to work around
+    this: In GadgetBridge, go to discovery and pairing options and allow unsupported 
+    devices.
+      
+    The Pinetime will show up as an unsupported device. Long-press it and select Add
+    as a test device. A list of devices will show up. Scroll down to Pinetime and select
+    it. The device will be added and you then can upload the ``wasp-os-<board>-<version>.zip`` file.
+
+.. _Main OS DaFlasher:
+
+DaFlasher for Android
+~~~~~~~~~~~~~~~~~~~~~
+
+To install the main firmware using DaFlasher for Android:
+
+* Copy ``wasp-os-<board>-<version>.zip`` (see :ref:`Getting a build`) to
+  your Android device and download
+  `DaFlasher <https://play.google.com/store/apps/details?id=com.atcnetz.paatc.patc>`_
+  if you do not already have it.
+* Ensure the watch is running in :ref:`OTA update mode<OTA update mode>`.
+* Open the app and connect to the device (e.g. *PineDFU* if you have a
+  PineTime).
+* Click **Do DFU Update**.
+* Click **Select DFU file** and select ``wasp-os-<board>-<version>.zip``.
+* When the upload is complete the watch will reboot and launch the digital
+  clock application.
+
 .. _Building wasp-os from source:
 
 Building wasp-os from source
 ----------------------------
+
+You need this only to change wasp-os or to pick your own apps; to run it,
+start from :ref:`Getting a build`.
 
 Install prerequisites
 ~~~~~~~~~~~~~~~~~~~~~
@@ -160,7 +645,7 @@ plus nrf port fixes that have been submitted upstream but not merged yet;
 once they are, it can point at upstream directly.
 
 Custom builds
--------------
+~~~~~~~~~~~~~
 
 Wasp-os can be configured to include a custom selection of apps and watch faces using the wasp.toml file.
 There are many more apps available than can fit on a device. Choose your favorites and roll your own flavor of wasp.
@@ -168,444 +653,6 @@ Apps that are configured as quick_ring will be automatically added to the wasp q
 the watch face). If an app is configured with auto load it will load into memory at startup and any apps that
 are not auto loaded can be enabled using the software app. Add as many watch faces as you like and switch
 between them using the faces app.
-
-
-Binary downloads
-----------------
-
-The wasp-os project provides two different forms of binary downloads:
-
-1. Official releases
-2. Continuous Integration (CI) builds
-
-Official releases are the recommended binary releases for wasp-os. They contain
-this documentation together a set of binaries for each of the supported devices
-in appropriately names directories (``build-<board>/``). The official release
-can be downloaded from:
-`https://github.com/wasp-os/wasp-os/releases
-<https://github.com/wasp-os/wasp-os/releases>`_ .
-
-The CI builds are built automatically whenever the wasp-os source code is
-changed. That means the builds are less well tested than the official
-releases but they contain all the recently added features and fixes so if
-you want to run the latest and greatest wasp-os on your watch then the CI
-builds are fo you. To download the latest CI build you need to be logged
-into a github account and you can navigate to the latest CI build using
-the link below (follow the link to the most recent "workflow run results"
-and then scroll down to find the artifacts):
-`https://github.com/wasp-os/wasp-os/actions?query=is%3Asuccess+branch%3Amain+workflow%3Abinary
-<https://github.com/wasp-os/wasp-os/actions?query=is%3Asuccess+branch%3Amain+workflow%3Abinary>`_ .
-
-.. warning::
-
-    If you have a sealed device (e.g. no means to debrick your watch using
-    an SWD debug probe) then be aware that, because CI builds are cutting
-    edge, there is a small risk of bricking. In particular it is
-    strongly recommended not to install the bootloader from the CI builds
-    on sealed devices. Instead use the bootloader from the previous official
-    release. If in doubt... wait!
-
-If you fork the wasp-os repo on github then CI builds will automatically be
-enabled for your fork too! This can be very useful as any changes you commit to
-the repo will be automatically tested and github will share the results with
-you. You can also download *your* CI builds for testing using a similar
-approach to the one above.
-
-.. _Device Support:
-
-Device Support
---------------
-
-Wasp-os can run on multiple devices and, in time, will hopefully be ported to
-many more.
-
-In terms of deciding which device to buy we can suggest two criteria to help.
-
-The first is simply based on aesthetic appeal. A watch is something that you
-take everywhere and sits somewhere between clothing and jewellery. That means
-it is important to choose a device that feels good on the wrist and
-looks right when you glance at it. Aesthetics matter!
-
-The second criteria is more subtle. In most cases, there is not really many
-important technical differences between the devices. They all use a Nordic
-chipset and have the same display controller running a 240x240 panel. So the
-second criteria is not technical, it is about community. The Pine64 PineTime is
-unique among the devices supported by wasp-os because it is intended that the
-watch be used to run a variety of different open source or free software
-operating systems. By manufacturing a watch with the intention that it be
-hacked every which way from Sunday then we get a bigger, stronger community
-focused on the PineTime. There is a vibrant support forum, multiple different
-OS developers (who share ideas and knowledge even when hacking on very different
-code bases) combined with a `near complete set of hardware documentation
-<https://wiki.pine64.org/index.php/PineTime>`_.
-
-There's definitely a lot of fun to be had buying something off-the-shelf and
-hacking it to become something the manufacturer never intended. We know this
-because we've done it! However there is also enormous benefit from
-participating in a community, especially if you enjoy working with or learning
-from other developers. Devices that can repurposed to run wasp-os are often
-only sold for short periods and may experience undocumented technical changes
-between manufacturing runs that can cause compatibility problems. This makes it
-hard for a large community to form around these devices.
-
-Thus the second criteria it to think about your own needs and abilities. If
-you want to enjoy the social and community aspects of working together on open
-source watch development then you should look very closely at the PineTime.
-
-Pine64 PineTime
-~~~~~~~~~~~~~~~
-
-`Pine64 PineTime <https://www.pine64.org/pinetime/>`_ is a square smart watch
-based on an nRF52832 SoC and includes a 240x240 colour display with touch
-screen, a step counter and a heart rate sensor.
-
-wasp-os can be installed directly from the factory default operating
-system using an over-the-air update with no tools or disassembly
-required. Gadgetbridge for Android can be used to install both the
-:ref:`wasp-bootloader<Bootloader Gadgetbridge>` and the
-:ref:`main OS image<Main OS Gadgetbridge>`.
-
-.. note::
-
-    The early adopter PineTime Developer Edition came pre-programmed
-    with a proprietary test firmware rather than the current factory
-    default OS. If you have an early adopter unit then it will appear
-    in the device list as *Y7S*. In this case the process needed for an
-    OTA update is different. Use DaFlasher for Android to install both
-    the :ref:`wasp-bootloader<Bootloader DaFlasher>` and the
-    :ref:`main OS image<Main OS DaFlasher>`.
-
-The `developer edition <https://store.pine64.org/?product=pinetime-dev-kit>`_
-comes without the case glued shut. This allows access to the Serial Wire
-Debug (SWD) pins which can make debugging easier. On developer edition
-devices it is also possible to install the wasp-bootloader using an
-:ref:`SWD programmer<Bootloader SWD>`.
-
-The wasp-os simulator
-~~~~~~~~~~~~~~~~~~~~~
-
-The simulator allows you to run wasp-os programs using the Python
-interpreter included with your host operating system. The simulator
-provides a 240x240 colour display together with a touch screen and a
-physical button, all of which appears as a window on your host computer.
-
-The simulator has large quantities of memory and, whilst useful for
-exploring wasp-os and testing your programs are syntactically correct,
-it is not a substitute for testing on real hardware. See
-:ref:`Testing on the simulator` for more details on how to use the
-simulator.
-
-To launch the simulator try:
-
-.. code-block:: sh
-
-    make sim
-
-Colmi P8
-~~~~~~~~
-
-The `Colmi P8 <https://www.colmi.com/products/p8-smartwatch>`_ is an almost
-square smart watch based on an nRF52832 SoC and includes a 240x240 colour
-display with touch screen, a step counter and a heart rate sensor.
-
-.. warning::
-
-    The P8 has multiple hardware revisions and the newest version (the
-    one that includes a magnetic charger) uses a different and,
-    currently, unsupported step counter module. The new models will
-    boot wasp-os successfully but the step counter application will
-    be disabled and cannot function.
-
-    The newer "Colmi P8 Plus" is based on the GR5515 instead of NRF52832
-    and is currently unsupported.
-
-DaFlasher for Android can be used to install both the
-:ref:`wasp-bootloader<Bootloader DaFlasher>` and the
-:ref:`main OS image<Main OS DaFlasher>`. No tools or disassembly is
-required.
-
-Senbono K9
-~~~~~~~~~~
-
-The Senbono K9 is a circular smart watch based on an nRF52832 SoC and includes
-with a square 240x240 colour with a touch screen, a step counter and a heart
-rate sensor.
-
-The wasp-os port for Senbono K9 does not, at this point, include a driver for
-the touch screen because the protocol has not yet been reverse engineered. The
-touch screen enumerates via I2C at address 70d (0x46) and the interrupt can
-be used to detect touch screen activity but the touch coordinates cannot be
-read from the hardware. Currently the touch screen can only act as a
-multi-function button and can be used to cycle through the quick ring and
-display notifications. This makes the device usable but not fully featured.
-
-Note also that the to conceal the square display within the circular face this
-device has a heavily tinted filter over the display. This improves the look of
-the device but also significantly dims the backlight making it difficult to
-read the display in strong sunlight.
-
-DaFlasher for Android can be used to install both the
-:ref:`wasp-bootloader<Bootloader DaFlasher>` and the
-:ref:`main OS image<Main OS DaFlasher>`. No tools or disassembly is required.
-
-.. note::
-
-    The K9 is not currently built: it has no board definition for upstream
-    MicroPython yet (the PineTime's in ``wasp/boards/pinetime/micropython``
-    is the model to follow). Older releases support it.
-
-Installing wasp-bootloader
---------------------------
-
-.. note::
-
-    This step is only for a watch that still runs InfiniTime (or another
-    mcuboot-based firmware). A watch that already runs wasp-os has the
-    wasp-bootloader: skip to :ref:`Installing wasp-os` and send
-    ``wasp-os-pinetime-<version>.zip`` only.
-    ``reloader-mcuboot-pinetime-<version>.zip`` is built to run under mcuboot;
-    sent through the wasp-bootloader it is written to the application area, the bootloader jumps into it, the watchdog restarts the watch, and
-    the bootloader logo repeats. Holding the button while the watch
-    restarts keeps the bootloader in OTA update mode, where
-    ``wasp-os-pinetime-<version>.zip`` can be sent again.
-
-.. _Bootloader Gadgetbridge:
-
-Gadgetbridge for Android
-~~~~~~~~~~~~~~~~~~~~~~~~
-
-For Pine64 PineTime devices running Infinitime then Gadgetbridge for Android
-can be used to install wasp-bootloader:
-
-* Ensure the watch is fully charged before attempting to install the
-  wasp-bootloader. Running out of power during this process can brick
-  sealed devices.
-* Copy ``reloader-mcuboot-pinetime-<version>.zip`` (see :ref:`Building wasp-os from source`) to
-  your Android device and download
-  `Gadgetbridge <https://f-droid.org/en/packages/nodomain.freeyourgadget.gadgetbridge/>`_
-  for Android if you do not already have it.
-* Wake the device so that InfiniTime is showing a watch face.
-* Connect to the *InfiniTime* device using Gadgetbridge, tap on the "+" button on the
-  bottom right of the screen to add a new device, *InfiniTime* should be detected.
-* Tap on it and Gadgetbridge will pair and connect to your device. Use the file browser
-  application and find and send ``reloader-mcuboot-pinetime-<version>.zip``
-  to the device.
-* When the progress meter reaches 100% Gadgetbridge will disconnect
-  and the watch will reboot.
-* The watch will boot the reloader application which draws a small blue
-  pine cone in the centre of the screen. The pine cone acts a progress
-  meter and will slowly become white. Once the update is complete the
-  watch will show the wasp-os logo and an additional on-screen prompt.
-
-.. image:: https://img.youtube.com/vi/lPasAt1LJmo/0.jpg
-   :target: https://www.youtube.com/watch?v=lPasAt1LJmo
-   :alt: Over-the-air update from Infinitime to wasp-os
-   :width: 320
-   :height: 240
-
-`Over-the-air update from Infinitime to wasp-os <https://www.youtube.com/watch?v=lPasAt1LJmo>`_
-
-.. note::
-
-    If you want to restore the PineTime factory firmware then you can
-    use Gadgetbridge to do this. Perform a long press reset and then
-    use Gadgetbridge to send ``reloader-factory-pinetime-<version>.zip`` to the *PineDFU*
-    device. GadgetBridge may list *PINE DFU* as an unsupported device.
-    See the work around at the end of
-    :ref:`main OS image<Main OS Gadgetbridge>`.
-
-.. _Bootloader DaFlasher:
-
-DaFlasher for Android
-~~~~~~~~~~~~~~~~~~~~~
-
-To install the bootloader using DaFlasher for Android:
-
-* Ensure the watch is fully charged before attempting to install the
-  wasp-bootloader. Running out of power during this process can brick
-  sealed devices.
-* Download and install
-  `DaFlasher <https://play.google.com/store/apps/details?id=com.atcnetz.paatc.patc>`_
-  and copy the DaFlasher bootloaders to your Android device. You will need
-  `DaFitBootloader23Hacked.bin <https://github.com/atc1441/DaFlasherFiles/blob/master/DaFitBootloader23Hacked.bin>`_ and
-  `FitBootloaderDFU2.0.1.zip <https://github.com/atc1441/DaFlasherFiles/blob/master/FitBootloaderDFU2.0.1.zip>`_.
-* Copy ``bootloader-daflasher-<board>-<version>.zip`` (see :ref:`Building wasp-os from source`
-  above) to your Android device.
-* Open the app and connect to the device (e.g. *Y7S* if you have a developer
-  edition PineTime).
-* Read the disclaimer carefully, then click **Ok**.
-  PineTime).
-* Click **Select file** and choose ``DaFitBootloader23Hacked.bin``, then wait
-  for the payload to be transferred and for the install process to complete
-  on the watch (leaving three coloured squares on the display).
-* Press the Back button to return to the scanner and connect to the device.
-  The device name will have changed to *ATCdfu*.
-* Click **Do DFU Update**.
-* Click **Select DFU file** and select ``FitBootloaderDFU2.0.1.zip``, then wait
-  for the payload to transfer and the update to take place. The watch should
-  be showing a single red square which is captioned *ATCnetz.de*.
-* Click **Select DFU file** again and select
-  ``bootloader-daflasher-<board>-<version>.zip``. Once the update is complete the watch will
-  show the wasp-os logo and some additional on-screen prompt.
-
-It is important to ensure that both ``bootloader-daflasher-<board>-<version>.zip``
-and ``wasp-os-<board>-<version>.zip`` match the device you are installing
-for; check the board in their names. The bootloader does not check;
-``wasptool ota`` does, for packages built since December 2026, which carry
-the board they are for.
-
-An end-to-end video of the above process (and the final install of wasp-
-os) is also available:
-
-.. image:: https://img.youtube.com/vi/VJoDtMy-4pk/0.jpg
-   :target: https://www.youtube.com/watch?v=VJoDtMy-4pk
-   :alt: Installing MicroPython on a Colmi P8 smart watch using DaFlasher
-   :width: 320
-   :height: 240
-
-`Installing MicroPython on a Colmi P8 smart watch using DaFlasher <https://www.youtube.com/watch?v=VJoDtMy-4pk>`_
-
-.. warning::
-
-    The first step cannot be reversed. Once ``DaFitBootloader23Hacked.bin``
-    has been installed the factory firmware will be permanently removed
-    from the device.
-
-    Although it is not possible to restore the factory firmware it is
-    possible to switch back to Softdevice 5.0.1 and/or Softdevice 2.0.1
-    on order to run alternative firmwares such as
-    `ATCwatch <https://github.com/atc1441/ATCwatch>`_. The zip updates
-    in `DaFlasherFiles <https://github.com/atc1441/DaFlasherFiles>`_ cannot
-    be applied directly but we can return to the DaFlasher bootloaders
-    by installing
-    `DS-D6-adafruit-back-to-desay-sd132v201.zip <https://github.com/fanoush/ds-d6/blob/master/micropython/DS-D6-adafruit-back-to-desay-sd132v201.zip>`_
-    followed by
-    `ATCdfuFromSD2toSD5.zip <https://github.com/atc1441/DaFlasherFiles/blob/master/ATCdfuFromSD2toSD5.zip>`_
-
-.. _Bootloader SWD:
-
-Using an SWD programmer
-~~~~~~~~~~~~~~~~~~~~~~~
-
-There are many different SWD programmers that can be used to install
-wasp-bootloader. Use the
-`PineTime SWD programming guide <https://wiki.pine64.org/index.php/Reprogramming_the_PineTime>`_
-to lookup the specific instructions for your programmer.
-
-Use the SWD programmer to install ``bootloader.hex`` to the device.
-This file is an Intel HEX file containing both the bootloader and the Nordic
-SoftDevice. Once the bootloader is installed the watch will boot, display a
-logo and wait for a OTA update.
-
-.. note::
-
-    If you have a new device then it may have been delivered with flash
-    protection enabled. You must disable the flash protection before trying to
-    program it.
-
-    Be careful to disconnect cleanly from the debug software since just pulling
-    out the SWD cable will mean the nRF52 will still believe it is being
-    debugged (which harms battery life because the device won't properly enter
-    deep sleep states).
-
-.. _Installing wasp-os:
-
-Installing wasp-os
-------------------
-
-.. note::
-
-    Updating from wasp-os 0.4 or an earlier build? The filesystem on the
-    watch is reformatted on the first boot, because LittleFS now uses the
-    flash chip's 4 KiB blocks. Copy anything you want to keep off ``/flash``
-    first (``wasptool pull``), and expect the default ``main.py``
-    afterwards.
-
-    Going back the other way needs a step more: an older build hangs at
-    "Mount FS" on the new filesystem instead of reformatting it. Wipe the
-    filesystem from the running watch first, then flash the older build,
-    which formats the empty chip on its first boot::
-
-        wasptool ota --wipe micropython.zip
-
-.. _Main OS Gadgetbridge:
-
-Gadgetbridge for Android
-~~~~~~~~~~~~~~~~~~~~~~~~
-
-To install the main firmware using Gadgetbridge for Android:
-
-* Copy ``wasp-os-<board>-<version>.zip`` (see :ref:`Building wasp-os from source`) to
-  your Android device and download
-  `Gadgetbridge <https://f-droid.org/en/packages/nodomain.freeyourgadget.gadgetbridge/>`_
-  for Android if you do not already have it.
-* Ensure the watch is running in :ref:`OTA update mode<OTA update mode>`.
-* Connect to the device (e.g. *PineDFU* if you have a PineTime) using
-  Gadgetbridge, use the file browser application and send ``wasp-os-<board>-<version>.zip`` to the 
-  device.
-* When the upload is complete the watch will reboot and launch the digital
-  clock application.
-
-.. note::
-
-    GadgetBridge may list PINE DFU as an unsupported device. This prevents users from 
-    sending the ``wasp-os-<board>-<version>.zip`` file to the device. Do the following to work around
-    this: In GadgetBridge, go to discovery and pairing options and allow unsupported 
-    devices.
-      
-    The Pinetime will show up as an unsupported device. Long-press it and select Add
-    as a test device. A list of devices will show up. Scroll down to Pinetime and select
-    it. The device will be added and you then can upload the ``wasp-os-<board>-<version>.zip`` file.
-
-.. _Main OS DaFlasher:
-
-DaFlasher for Android
-~~~~~~~~~~~~~~~~~~~~~
-
-To install the main firmware using DaFlasher for Android:
-
-* Copy ``wasp-os-<board>-<version>.zip`` (see :ref:`Building wasp-os from source`) to
-  your Android device and download
-  `DaFlasher <https://play.google.com/store/apps/details?id=com.atcnetz.paatc.patc>`_
-  if you do not already have it.
-* Ensure the watch is running in :ref:`OTA update mode<OTA update mode>`.
-* Open the app and connect to the device (e.g. *PineDFU* if you have a
-  PineTime).
-* Click **Do DFU Update**.
-* Click **Select DFU file** and select ``wasp-os-<board>-<version>.zip``.
-* When the upload is complete the watch will reboot and launch the digital
-  clock application.
-
-.. _Main OS wasptool:
-
-wasptool
-~~~~~~~~
-
-To update a watch that runs wasp-os to the latest published build, run
-wasptool straight from PyPI; it asks the watch which board it is and
-downloads the build for it:
-
-.. code-block:: sh
-
-    uvx wasptool update
-
-To install a build of your own, install wasptool (``uv tool install
-wasptool``). If the watch is running wasp-os, one command puts it
-into :ref:`OTA update mode<OTA update mode>` and uploads
-``wasp-os-<board>-<version>.zip`` (see :ref:`Building wasp-os from source`):
-
-.. code-block:: sh
-
-    wasptool ota build-pinetime/wasp-os-pinetime-*.zip
-
-A full update takes a little over three minutes. If the watch is already in
-OTA update mode (it advertises as *PineDFU*), the same command finds it there
-and goes straight to the upload. With more than one watch around, pick one
-with ``--device`` and its name or Bluetooth address (``wasptool scan`` lists
-them).
-
-wasptool exits with a non-zero status if the update fails. A failed update
-leaves the watch in OTA update mode, so you can simply try again.
 
 .. _Troubleshooting:
 
