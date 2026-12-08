@@ -36,35 +36,41 @@ following devices:
  * Colmi P8
  * The Senbono K9 was previously supported, if you have one and are willing to maintain the port, please contact us
 
-Use the
-`Installation Guide <https://docs.wasp-os.org/install.html>`_
-to learn how to build and install wasp-os on these devices.
+Install a published build
+~~~~~~~~~~~~~~~~~~~~~~~~~
 
-At the end of the install process your watch will show the time (03:00)
+The latest builds for each watch are on `wasp-os.org/builds
+<https://wasp-os.org/builds/>`_. The first time, install the wasp-os
+bootloader with one of the reloader files there, then the firmware; the
+`Installation Guide <https://docs.wasp-os.org/install.html>`_ explains
+how for each watch.
+
+At the end of the install process your watch will show the time
 together with a date and a battery meter. When the watch goes into power
 saving mode you can use the button to wake it again.
 
-At this point you will also be able to use the Nordic UART Service to
-access the MicroPython REPL. On GNU/Linux, macOS or Windows, install
-``wasptool`` (``uv tool install ./tools/wasptool``) and use
-``wasptool console`` to access the MicroPython REPL.
-
-To set the time from the REPL:
-
-.. code-block:: python
-
-   watch.rtc.set_localtime((yyyy, mm, dd, HH, MM, SS))
-
-Or, with wasptool, just use:
+From then on, `wasptool <https://pypi.org/project/wasptool/>`_ talks to
+the watch over Bluetooth. With `uv <https://docs.astral.sh/uv/>`_
+installed:
 
 .. code-block:: sh
 
-   wasptool rtc set
+   uv tool install wasptool
+   wasptool update      # update to the latest build
+   wasptool rtc set     # set the watch to your computer's time
+   wasptool console     # a MicroPython prompt on the watch
 
-which sets the watch to your computer's time.
+From Chrome or Edge, the `companion <https://wasp-os.org/companion/>`_
+sets the clock, the alarms and the watch face without installing anything.
 
-As mentioned above there are many drivers and features still to be
-developed, see the :ref:`Roadmap` for current status.
+Make your own build
+~~~~~~~~~~~~~~~~~~~
+
+Wasp-os is designed to make custom builds easy: edit ``wasp.toml`` to
+pick your favourite apps and watch faces, build, and install the result
+with ``wasptool ota``. See
+`Building wasp-os from source <https://docs.wasp-os.org/install.html#building-wasp-os-from-source>`_
+in the Installation Guide.
 
 Community
 ---------
@@ -124,12 +130,6 @@ Videos
           `Developing for Pine64 PineTime using wasp-os and MicroPython <https://www.youtube.com/watch?v=kf1VHj587Mc>`_
 
      -
-
-Custom builds
--------------
-
-Wasp-os is designed to allow users to easily create their own custom builds. Simply modify the wasp.toml file
-to include your favorite apps and watch faces. See the docs for more information on how to build wasp-os.
 
 Screenshots
 -----------

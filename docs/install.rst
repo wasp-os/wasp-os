@@ -29,14 +29,16 @@ environment, for example ``uv run make -j`nproc` BOARD=pinetime all`` or
 
 Talking to a watch over Bluetooth (OTA updates, the console, setting the
 time) uses ``wasptool``, which is a separate package with its own
-environment. Install it as a command with:
+environment, published on `PyPI <https://pypi.org/project/wasptool/>`_.
+Install it as a command with:
 
 .. code-block:: sh
 
-    uv tool install ./tools/wasptool
+    uv tool install wasptool
 
-It runs on GNU/Linux, macOS and Windows, and needs no system libraries;
-see ``tools/wasptool/README.md`` for everything it can do.
+See ``tools/wasptool/README.md`` for everything it can do. To try changes
+to wasptool itself, install it from the tree instead:
+``uv tool install ./tools/wasptool``.
 
 To regenerate the documentation add the ``docs`` group and install graphviz:
 
@@ -602,8 +604,8 @@ To install the main firmware using DaFlasher for Android:
 
 .. _Main OS wasptool:
 
-wasptool (GNU/Linux, macOS, Windows)
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+wasptool
+~~~~~~~~
 
 To update a watch that runs wasp-os to the latest published build, run
 wasptool straight from PyPI; it asks the watch which board it is and
@@ -614,7 +616,7 @@ downloads the build for it:
     uvx wasptool update
 
 To install a build of your own, install wasptool (``uv tool install
-./tools/wasptool``). If the watch is running wasp-os, one command puts it
+wasptool``). If the watch is running wasp-os, one command puts it
 into :ref:`OTA update mode<OTA update mode>` and uploads
 ``wasp-os-<board>-<version>.zip`` (see :ref:`Building wasp-os from source`):
 

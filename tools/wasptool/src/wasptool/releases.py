@@ -9,7 +9,7 @@ import urllib.request
 
 from wasptool import __version__
 
-URL = 'https://wasp-os.x14.nl/releases.json'
+URL = 'https://wasp-os.org/releases.json'
 FORMAT = 2
 # Format 1 listed the PineTime's files under their old names, directly in
 # the release; format 2 lists the files of each board, by role
