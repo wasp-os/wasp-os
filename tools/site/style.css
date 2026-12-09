@@ -1,0 +1,62 @@
+/* Plain on purpose: the browser's own colours, links and buttons */
+:root { color-scheme: light dark; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 1.05rem/1.55 system-ui, sans-serif; }
+main { max-width: 46rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 .5rem; }
+h2 { font-size: 1.25rem; line-height: 1.2; margin: 2rem 0 .5rem; }
+code, pre, kbd { font-family: ui-monospace, monospace; }
+pre { border: 1px solid #888; padding: .5rem .75rem; overflow-x: auto; font-size: .9rem; }
+.lede { margin: 0 0 1.5rem; }
+.meta, .date, td.num, footer, details, .crumb { font-size: .9rem; }
+footer { margin-top: 3rem; border-top: 1px solid #888; padding-top: .75rem; }
+.release, .step { border-top: 1px solid #888; }
+.release h2, .step h2 { margin-top: 1rem; }
+table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+td { padding: .4rem .5rem .1rem 0; vertical-align: top; }
+td:first-child { white-space: nowrap; }
+td:nth-child(2) { min-width: 12rem; font-size: .95rem; }
+td.num { text-align: right; white-space: nowrap; }
+tr.sum td { padding-top: 0; padding-bottom: .5rem; border-bottom: 1px solid #888;
+  font-weight: normal; font-size: .75rem; white-space: normal; }
+tr.sum code { word-break: break-all; }
+@media (max-width: 34rem) {
+  td:first-child { white-space: normal; word-break: break-all; }
+  td:nth-child(2) { display: none; }
+}
+.warn { border: 1px solid #888; padding: .5rem .75rem; }
+.warn::before { content: "Note: "; font-weight: bold; }
+.error { font-weight: bold; }
+button, select, input { font: inherit; max-width: 100%; }
+button.small { font-size: .85rem; margin-left: .5rem; }
+.file input { font-size: .9rem; }
+progress { width: 100%; margin-top: 1.5rem; }
+details { margin-top: 2rem; }
+.bar, .row-form { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
+.facts { display: grid; grid-template-columns: max-content 1fr; gap: .2rem 1rem; margin: 0; }
+.facts dt { font-weight: bold; }
+.facts dd { margin: 0; overflow-wrap: anywhere; }
+.rows { list-style: none; padding: 0; margin: 0 0 1rem; }
+.rows li { display: flex; justify-content: space-between; align-items: center;
+  padding: .3rem 0; border-bottom: 1px solid #888; }
+[hidden] { display: none !important; }
+
+/* The landing page: a black strip, like the watch's screen */
+.landing { max-width: 52rem; }
+.hero { display: flex; gap: 1.5rem; align-items: center; margin-bottom: 2rem;
+  padding: 1.25rem 1.5rem; background: #000; color: #fff; }
+.hero .logo { flex: none; width: 110px; height: auto; }
+.hero h1 { font-size: 2.4rem; }
+.hero a { color: #8cf; }
+.hero a:visited { color: #c9f; }
+.actions { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; margin: 0; }
+.try { display: flex; gap: 2rem; align-items: center; }
+.try img { flex: none; width: 260px; height: auto; }
+.try h2:first-child { margin-top: 0; }
+.links { padding-left: 1.2rem; }
+.links li { margin: .3rem 0; }
+@media (max-width: 40rem) {
+  .hero, .try { flex-direction: column; align-items: flex-start; }
+  .hero h1 { font-size: 2rem; }
+  .try img { align-self: center; }
+}
