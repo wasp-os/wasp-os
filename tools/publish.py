@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: LGPL-3.0-or-later
-"""Publish a build of wasp-os for the PineTime to the website.
+"""Publish a build of wasp-os to the website.
 
 Builds the firmware, copies it into a release folder of the site, adds
 the release to releases.json and writes the landing page again. With
