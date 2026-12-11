@@ -57,8 +57,8 @@ from drivers.st7789 import ST7789_SPI
 from drivers.vibrator import Vibrator
 from drivers.nor_flash import NORFlash
 
-from waspnrf import uart_connected as connected
 import ble
+from ble import repl_connected as connected
 import waspnrf
 
 def bluetooth(on=None):
