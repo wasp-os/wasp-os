@@ -57,9 +57,17 @@ from drivers.st7789 import ST7789_SPI
 from drivers.vibrator import Vibrator
 from drivers.nor_flash import NORFlash
 
-from waspnrf import uart_connected as connected
-from waspnrf import uart_advertise as bluetooth
+import ble
+from ble import repl_connected as connected
 import waspnrf
+
+def bluetooth(on=None):
+    """Get or set whether hosts can find the console; off also hangs up."""
+    if on is not None:
+        ble.repl_advertise(on)
+        if not on:
+            ble.repl_disconnect()
+    return ble.repl_advertise()
 
 class Backlight(object):
     lo = Pin("BL_LO", Pin.OUT, value=0)

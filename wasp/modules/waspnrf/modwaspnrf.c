@@ -27,7 +27,6 @@
 
 #if MICROPY_PY_BLE_NUS
 #include "drivers/bluetooth/ble_drv.h"
-#include "drivers/bluetooth/ble_uart.h"
 #endif
 
 // --- watchdog feeder --------------------------------------------------------
@@ -351,40 +350,6 @@ static void MP_NORETURN wasp_power_off(uint32_t wake_pin) {
 
 // --- waspnrf module -------------------------------------------------------
 
-// Without the BLE console these simply report "not connected" so that the
-// board glue can be frozen unchanged.
-static mp_obj_t waspnrf_uart_connected(void) {
-#if MICROPY_PY_BLE_NUS
-    return mp_obj_new_bool(ble_uart_connected());
-#else
-    return mp_const_false;
-#endif
-}
-static MP_DEFINE_CONST_FUN_OBJ_0(waspnrf_uart_connected_obj, waspnrf_uart_connected);
-
-static mp_obj_t waspnrf_uart_enabled(void) {
-#if MICROPY_PY_BLE_NUS
-    return mp_obj_new_bool(ble_uart_enabled());
-#else
-    return mp_const_false;
-#endif
-}
-static MP_DEFINE_CONST_FUN_OBJ_0(waspnrf_uart_enabled_obj, waspnrf_uart_enabled);
-
-// uart_advertise([on]): whether hosts can find and connect to the
-// console. Switching it off stops advertising and hangs up.
-static mp_obj_t waspnrf_uart_advertise(size_t n_args, const mp_obj_t *args) {
-#if MICROPY_PY_BLE_NUS
-    if (n_args) {
-        ble_uart_advertising_set(mp_obj_is_true(args[0]));
-    }
-    return mp_obj_new_bool(ble_uart_advertising());
-#else
-    return mp_const_false;
-#endif
-}
-static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(waspnrf_uart_advertise_obj, 0, 1, waspnrf_uart_advertise);
-
 // power_off(pin): switch the watch off until the pin goes low
 static mp_obj_t waspnrf_power_off(mp_obj_t pin) {
     wasp_power_off(pin_find(pin)->pin);
@@ -453,9 +418,6 @@ static MP_DEFINE_CONST_FUN_OBJ_0(waspnrf_ble_address_obj, waspnrf_ble_address);
 
 static const mp_rom_map_elem_t waspnrf_module_globals_table[] = {
     { MP_ROM_QSTR(MP_QSTR___name__), MP_ROM_QSTR(MP_QSTR_waspnrf) },
-    { MP_ROM_QSTR(MP_QSTR_uart_connected), MP_ROM_PTR(&waspnrf_uart_connected_obj) },
-    { MP_ROM_QSTR(MP_QSTR_uart_enabled), MP_ROM_PTR(&waspnrf_uart_enabled_obj) },
-    { MP_ROM_QSTR(MP_QSTR_uart_advertise), MP_ROM_PTR(&waspnrf_uart_advertise_obj) },
     { MP_ROM_QSTR(MP_QSTR_enter_ota_dfu), MP_ROM_PTR(&waspnrf_enter_ota_dfu_obj) },
     { MP_ROM_QSTR(MP_QSTR_power_off), MP_ROM_PTR(&waspnrf_power_off_obj) },
     { MP_ROM_QSTR(MP_QSTR_alive), MP_ROM_PTR(&waspnrf_alive_obj) },
