@@ -86,8 +86,8 @@ class AboutApp():
             st = os.statvfs('/flash')
             flash = _kb(st[0] * st[4])
             try:
-                import waspnrf
-                address = waspnrf.ble_address() or '-'
+                import ble
+                address = ble.address().upper()
             except (ImportError, OSError):
                 address = '-'
         else:
