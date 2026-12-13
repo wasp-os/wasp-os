@@ -5,6 +5,10 @@
 
 #define MICROPY_HW_BOARD_NAME       "COLMI P8"
 
+// The name the console advertises: Gadgetbridge recognises a wasp-os
+// watch by it, so it must stay "P8"
+#define MICROPY_PY_BLUETOOTH_DEFAULT_GAP_NAME "P8"
+
 // The button, read by the watchdog feeder (waspnrf): active high, with
 // no enable pin
 #define WASP_WDT_BUTTON             (17)

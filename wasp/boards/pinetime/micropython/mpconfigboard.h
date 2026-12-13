@@ -5,6 +5,10 @@
 
 #define MICROPY_HW_BOARD_NAME       "Pine64 PineTime"
 
+// The name the console advertises: Gadgetbridge recognises a wasp-os
+// watch by it, so it must stay "PineTime"
+#define MICROPY_PY_BLUETOOTH_DEFAULT_GAP_NAME "PineTime"
+
 // The button, read by the watchdog feeder (waspnrf): active high, and
 // only readable with the enable pin driven high
 #define WASP_WDT_BUTTON             (13)
