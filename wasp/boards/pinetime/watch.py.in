@@ -66,7 +66,12 @@ def bluetooth(on=None):
     if on is not None:
         ble.repl_advertise(on)
         if not on:
-            ble.repl_disconnect()
+            try:
+                ble.repl_disconnect()
+            except OSError:
+                # Hosts can no longer find the console; one that is
+                # connected stays until it hangs up
+                pass
     return ble.repl_advertise()
 
 class Backlight(object):
