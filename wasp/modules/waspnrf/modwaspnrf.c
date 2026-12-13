@@ -25,10 +25,6 @@
 #include "nrf_soc.h"
 #endif
 
-#if MICROPY_PY_BLE_NUS
-#include "drivers/bluetooth/ble_drv.h"
-#endif
-
 // --- watchdog feeder --------------------------------------------------------
 //
 // The wasp-bootloader starts a 5 second watchdog before handing over to us
@@ -375,12 +371,6 @@ static mp_obj_t waspnrf_feed(void) {
 }
 static MP_DEFINE_CONST_FUN_OBJ_0(waspnrf_feed_obj, waspnrf_feed);
 
-static mp_obj_t waspnrf_enter_ota_dfu(void) {
-    wasp_enter_bootloader();
-    return mp_const_none;
-}
-static MP_DEFINE_CONST_FUN_OBJ_0(waspnrf_enter_ota_dfu_obj, waspnrf_enter_ota_dfu);
-
 // (pc, lr, xpsr, ms since alive) of the code that hung before the last
 // watchdog reset, or None. Clears the record.
 static mp_obj_t waspnrf_hang_report(void) {
@@ -399,32 +389,13 @@ static mp_obj_t waspnrf_hang_report(void) {
 }
 static MP_DEFINE_CONST_FUN_OBJ_0(waspnrf_hang_report_obj, waspnrf_hang_report);
 
-// The watch's own Bluetooth address, such as 'C4:F2:A9:0B:7E:11', or None
-// without a Bluetooth stack. Raises OSError if the SoftDevice cannot tell.
-static mp_obj_t waspnrf_ble_address(void) {
-#if MICROPY_PY_BLE_NUS
-    ble_drv_addr_t addr;
-    ble_drv_address_get(&addr);
-    char text[18];
-    snprintf(text, sizeof(text), "%02X:%02X:%02X:%02X:%02X:%02X",
-        addr.addr[5], addr.addr[4], addr.addr[3],
-        addr.addr[2], addr.addr[1], addr.addr[0]);
-    return mp_obj_new_str(text, 17);
-#else
-    return mp_const_none;
-#endif
-}
-static MP_DEFINE_CONST_FUN_OBJ_0(waspnrf_ble_address_obj, waspnrf_ble_address);
-
 static const mp_rom_map_elem_t waspnrf_module_globals_table[] = {
     { MP_ROM_QSTR(MP_QSTR___name__), MP_ROM_QSTR(MP_QSTR_waspnrf) },
-    { MP_ROM_QSTR(MP_QSTR_enter_ota_dfu), MP_ROM_PTR(&waspnrf_enter_ota_dfu_obj) },
     { MP_ROM_QSTR(MP_QSTR_power_off), MP_ROM_PTR(&waspnrf_power_off_obj) },
     { MP_ROM_QSTR(MP_QSTR_alive), MP_ROM_PTR(&waspnrf_alive_obj) },
     { MP_ROM_QSTR(MP_QSTR_Hang), MP_ROM_PTR(&mp_type_Hang) },
     { MP_ROM_QSTR(MP_QSTR_feed), MP_ROM_PTR(&waspnrf_feed_obj) },
     { MP_ROM_QSTR(MP_QSTR_hang_report), MP_ROM_PTR(&waspnrf_hang_report_obj) },
-    { MP_ROM_QSTR(MP_QSTR_ble_address), MP_ROM_PTR(&waspnrf_ble_address_obj) },
     { MP_ROM_QSTR(MP_QSTR_bootloader_version), MP_ROM_PTR(&waspnrf_bootloader_version_obj) },
 };
 static MP_DEFINE_CONST_DICT(waspnrf_module_globals, waspnrf_module_globals_table);
