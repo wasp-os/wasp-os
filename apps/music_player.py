@@ -174,19 +174,20 @@ class MusicPlayerApp(object):
         if self._state_changed:
             self._pauseplay.draw()
         if self._track_changed:
-            self._draw_label(self._track, 24 + 144)
+            self._draw_label(self._track, 24 + 144, 'down')
         if self._artist_changed:
-            self._draw_label(self._artist, 12)
+            self._draw_label(self._artist, 12, 'top')
         self._back.draw()
         self._fwd.draw()
 
-    def _draw_label(self, label, pos):
+    def _draw_label(self, label, pos, space):
         """Redraw label info"""
         if label:
             draw = wasp.watch.drawable
             chunks = draw.wrap(label, 240)
-            self._fill_space(pos)
-            for i in range(len(chunks)-1):
+            self._fill_space(space)
+            # Three lines fit above and below the buttons
+            for i in range(min(len(chunks)-1, 3)):
                 sub = label[chunks[i]:chunks[i+1]].rstrip()
                 draw.string(sub, 0, pos + 24 * i, 240)
 
