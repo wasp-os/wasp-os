@@ -16,6 +16,9 @@ Currently implemented messages are:
  * t:"musicinfo", artist,album,track,dur,c(track count),n(track num) -
    currently playing music track
  * t:"call", cmd:"accept/incoming/outgoing/reject/start/end", name: "name", number: "+491234" - call
+
+Every message, known or not, is answered with t:"status", bat:int,
+chg:0/1, volt:float, which Gadgetbridge shows as the battery level.
 """
 
 import io
@@ -36,6 +39,14 @@ def _info(msg):
 
 def _error(msg):
     json.dump({'t': 'error', 'msg': msg}, sys.stdout)
+    sys.stdout.write('\r\n')
+
+
+def _status():
+    battery = wasp.watch.battery
+    json.dump({'t': 'status', 'bat': battery.level(),
+               'chg': 1 if battery.charging() else 0,
+               'volt': battery.voltage_mv() / 1000}, sys.stdout)
     sys.stdout.write('\r\n')
 
 
@@ -67,6 +78,8 @@ def GB(cmd):
         sys.print_exception(e, msg)
         _error(msg.getvalue())
         msg.close()
+
+    _status()
 
 def send_cmd(cmd = ''):
     print('\r')
