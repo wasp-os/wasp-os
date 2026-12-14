@@ -70,5 +70,6 @@ class Vibrator(object):
             if self._pwm is not None:
                 self._pwm.deinit()
                 self._pwm = None
-            self.pin.value(self.active_low)
+            # Upstream PWM.deinit() leaves the pin an input: make it drive again
+            self.pin.init(self.pin.OUT, value=self.active_low)
             self._busy = False
