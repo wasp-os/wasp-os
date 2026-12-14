@@ -330,3 +330,12 @@ def test_alarm_on_when_set(system):
 
     system.switch(system.quick_ring[0])
     os.remove('alarms.txt')
+
+def test_gadgetbridge_status(system, capsys):
+    import json
+    from gadgetbridge import GB
+    GB({'t': 'is_gps_active'})
+    status = json.loads(capsys.readouterr().out.splitlines()[-1])
+    assert status['t'] == 'status'
+    assert 0 <= status['bat'] <= 100
+    assert status['chg'] in (0, 1)
