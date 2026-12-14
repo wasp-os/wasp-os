@@ -283,12 +283,7 @@ class Manager():
         self._brightness = settings.get('brightness', self._brightness)
         self.notify_level = settings.get('notify_level', self._notifylevel)
         self.units = settings.get('units', self.units)
-        try:
-            self.bluetooth = settings.get('bluetooth', True)
-        except OSError as e:
-            # A radio that will not switch must not stop the watch from
-            # starting: then the system manager would never be scheduled
-            sys.print_exception(e)
+        self.bluetooth = settings.get('bluetooth', True)
 
         face = settings.get('face')
         if face and self.quick_ring:
