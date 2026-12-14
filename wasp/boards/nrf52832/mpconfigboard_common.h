@@ -10,6 +10,9 @@
 // The console is the Nordic UART Service (BLE); no wired UART REPL.
 #define MICROPY_PY_BLE_NUS          (1)
 #define MICROPY_PY_MACHINE_UART     (0)
+// Gadgetbridge writes without flow control; 128 bytes overflowed while the
+// REPL was busy and lost the middle of long lines
+#define MICROPY_HW_NUS_RX_BUFFER_SIZE (1024)
 
 #define MICROPY_PY_MACHINE_HW_PWM   (1)
 #define MICROPY_PY_MACHINE_TIMER_NRF (1)
