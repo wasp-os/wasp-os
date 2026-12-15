@@ -32,22 +32,25 @@ null = None
 true = True
 false = False
 
+def _send(msg):
+    # One write: scheduled code, such as an app sending a music command,
+    # could otherwise print in the middle of the line
+    sys.stdout.write(json.dumps(msg) + '\r\n')
+
+
 def _info(msg):
-    json.dump({'t': 'info', 'msg': msg}, sys.stdout)
-    sys.stdout.write('\r\n')
+    _send({'t': 'info', 'msg': msg})
 
 
 def _error(msg):
-    json.dump({'t': 'error', 'msg': msg}, sys.stdout)
-    sys.stdout.write('\r\n')
+    _send({'t': 'error', 'msg': msg})
 
 
 def _status():
     battery = wasp.watch.battery
-    json.dump({'t': 'status', 'bat': battery.level(),
-               'chg': 1 if battery.charging() else 0,
-               'volt': battery.voltage_mv() / 1000}, sys.stdout)
-    sys.stdout.write('\r\n')
+    _send({'t': 'status', 'bat': battery.level(),
+           'chg': 1 if battery.charging() else 0,
+           'volt': battery.voltage_mv() / 1000})
 
 
 def GB(cmd):
