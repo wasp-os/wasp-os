@@ -29,6 +29,8 @@ _CASET              = const(0x2a)
 _RASET              = const(0x2b)
 _RAMWR              = const(0x2c)
 _COLMOD             = const(0x3a)
+_RDDPM              = const(0x0a)
+_RDDCOLMOD          = const(0x0c)
 _MADCTL             = const(0x36)
 
 class ST7789(object):
@@ -84,6 +86,13 @@ class ST7789(object):
         """Wake the display and leave sleep mode."""
         self.write_cmd(_SLPOUT)
         sleep_ms(125)
+
+    def lost_setup(self):
+        """Tell whether the controller has lost its setup.
+
+        :returns: True if the display must be initialized again.
+        """
+        return False
 
     def invert(self, invert):
         """Invert the display.
@@ -196,7 +205,8 @@ class ST7789_SPI(ST7789):
         :param bytes-like buf: Data, must be in a form that can be directly
                                consumed by the SPI bus.
     """
-    def __init__(self, width, height, spi, cs, dc, res=None, rate=8000000):
+    def __init__(self, width, height, spi, cs, dc, res=None, rate=8000000,
+                 sck=None, sda=None):
         """Configure the display.
 
         :param int width: Width of the display
@@ -208,6 +218,8 @@ class ST7789_SPI(ST7789):
         :param machine.Pin res: Pin (or signal) to, optionally, use to reset
                                 the display.
         :param int rate: SPI bus frequency
+        :param machine.Pin sck: SPI clock pin, to read the display
+        :param machine.Pin sda: SPI data (MOSI) pin, to read the display
         """
         self.quick_write = spi.write
         self.cs = cs.value
@@ -215,6 +227,9 @@ class ST7789_SPI(ST7789):
         self.res = res
         self.rate = rate
         self.cmd = bytearray(1)
+        self.spi = spi
+        self.sck = sck
+        self.sda = sda
 
         #spi.init(baudrate=self.rate, polarity=1, phase=1)
         cs.init(cs.OUT, value=1)
@@ -223,6 +238,11 @@ class ST7789_SPI(ST7789):
             res.init(res.OUT, value=0)
 
         super().__init__(width, height)
+
+        # Just set up, so a panel that cannot answer on the data line
+        # shows here: then never read it
+        if sck and self.lost_setup():
+            self.sck = None
 
     def reset(self):
         """Reset the display.
@@ -237,6 +257,48 @@ class ST7789_SPI(ST7789):
         else:
             self.write_cmd(_SWRESET)
         sleep_ms(125)
+
+    def _read(self, cmd):
+        """Read one byte from the display.
+
+        The display answers on the data line, so the SPI controller is
+        released and the bus is driven by hand.
+        """
+        spi = self.spi
+        sck = self.sck
+        sda = self.sda
+        spi.deinit()
+        sck.init(sck.OUT, value=1)
+        sda.init(sda.OUT, value=0)
+        self.dc(0)
+        self.cs(0)
+        for i in range(7, -1, -1):
+            sck(0)
+            sda((cmd >> i) & 1)
+            sck(1)
+        self.dc(1)
+        sda.init(sda.IN)
+        v = 0
+        for i in range(8):
+            sck(0)
+            sck(1)
+            v = (v << 1) | sda()
+        self.cs(1)
+        spi.init(polarity=1, phase=1, baudrate=self.rate)
+        return v
+
+    def lost_setup(self):
+        """Tell whether the controller has lost its setup.
+
+        A controller that reset itself, for instance after a supply dip,
+        has the wrong pixel format and is asleep with the display off.
+
+        :returns: True if the display must be initialized again.
+        """
+        if not self.sck:
+            return False
+        return self._read(_RDDCOLMOD) != 0x05 or \
+               self._read(_RDDPM) & 0x14 != 0x14
 
     @micropython.native
     def write_cmd(self, cmd):

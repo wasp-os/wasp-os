@@ -97,7 +97,8 @@ flash = NORFlash(spi, Pin('NOR_CS', Pin.OUT, value=1))
 display = ST7789_SPI(240, 240, spi,
         cs=Pin("DISP_CS", Pin.OUT),
         dc=Pin("DISP_DC", Pin.OUT),
-        res=Pin("DISP_RST", Pin.OUT))
+        res=Pin("DISP_RST", Pin.OUT),
+        sck=Pin("SPI_SCK"), sda=Pin("SPI_MOSI"))
 drawable = draw565.Draw565(display)
 
 def boot_msg(s):
