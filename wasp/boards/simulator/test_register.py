@@ -76,3 +76,13 @@ def test_register_defaults_skips_what_cannot_load(monkeypatch, broken_app, repor
     assert len(reported) == 2
     assert isinstance(reported[0], ImportError)
     assert isinstance(reported[1], MemoryError)
+
+def test_register_an_app_uploaded_to_flash_apps(tmp_path, monkeypatch):
+    # On the watch apps.<name> is the frozen package, so the app in
+    # /flash/apps is found as a top-level module
+    (tmp_path / 'uploaded_app.py').write_text(
+        'class UploadedAppApp():\n    NAME = "Uploaded"\n')
+    monkeypatch.syspath_prepend(str(tmp_path))
+    system = wasp.Manager()
+    system.register('apps.uploaded_app.UploadedAppApp')
+    assert [app.NAME for app in system.launcher_ring] == ['Uploaded']

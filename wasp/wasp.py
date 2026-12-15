@@ -217,7 +217,15 @@ class Manager():
             # would not be visible to the eval() (and 'del' would fail).
             ns = {}
             try:
-                exec('import ' + modname, ns)
+                try:
+                    exec('import ' + modname, ns)
+                except ImportError:
+                    if modname.count('.') != 1 or not modname.startswith('apps.'):
+                        raise
+                    # Uploaded to /flash/apps, which boot.py puts on sys.path
+                    modname = modname[5:]
+                    app = app[5:]
+                    exec('import ' + modname, ns)
                 app = eval(app + '()', ns)
             except Exception as e:
                 # Usually a MemoryError: give back whatever the import
