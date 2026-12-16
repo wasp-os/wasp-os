@@ -516,6 +516,11 @@ class Manager():
         """
         if not self.sleep_at:
             watch.display.poweron()
+            if watch.display.lost_setup():
+                # Seen on the P8: a blank screen behind a lit backlight
+                watch.display.init_display()
+                watch.drawable.reset()
+                self.app.foreground()
             if 'wake' in dir(self.app):
                 self.app.wake()
             watch.backlight.set(self._brightness)
