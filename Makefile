@@ -167,12 +167,13 @@ sim: wasp/boards/manifest_user_apps.py wasp/version.py
 	PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:wasp/boards/simulator:wasp \
 	$(PYTHON) -i wasp/boards/simulator/main.py
 
-# The simulator in a web browser, in build-browser/: serve that directory
-# and open it. MICROPYTHON is a directory with micropython.mjs and
+# The simulator in a web browser, in build-browser/ or OUT: serve that
+# directory and open it. MICROPYTHON is a directory with micropython.mjs and
 # micropython.wasm to serve with it; without it the page loads MicroPython
 # from the npm CDN.
 browser: wasp/boards/manifest_user_apps.py wasp/version.py
-	$(PYTHON) tools/browser.py $(if $(MICROPYTHON),--micropython $(MICROPYTHON))
+	$(PYTHON) tools/browser.py $(if $(OUT),--out $(OUT)) \
+		$(if $(MICROPYTHON),--micropython $(MICROPYTHON))
 
 ifeq ("$(origin K)", "command line")
   PYTEST_RESTRICT = -k '$(K)'

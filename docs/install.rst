@@ -620,8 +620,8 @@ To run the simulator and its test suite (no toolchain needed):
     uv run make sim
     uv run make check
 
-There is also a simulator that runs in a web browser, on MicroPython's
-WebAssembly port. ``uv run make browser`` builds it into ``build-browser``;
+There is also a `simulator that runs in a web browser
+<https://wasp-os.org/simulator/>`_, on MicroPython's WebAssembly port. ``uv run make browser`` builds it into ``build-browser``;
 serve that directory, for example with ``python3 -m http.server -d
 build-browser``, and open it. The watch's display, touch panel and motor use
 the real drivers there, and since it is MicroPython rather than CPython it

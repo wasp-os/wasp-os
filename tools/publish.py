@@ -262,6 +262,13 @@ def check_build(args, board, build):
     return version
 
 
+def build_simulator(site, micropython=None):
+    """Build the browser simulator, which the landing page links to."""
+    run('make', 'browser', f'PYTHON={sys.executable}',
+        f'OUT={os.path.join(os.path.abspath(site), "simulator")}',
+        *([f'MICROPYTHON={os.path.abspath(micropython)}'] if micropython else []))
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument('--upload', metavar='HOST:DIR',
@@ -284,6 +291,11 @@ def main():
     p.add_argument('--tree', metavar='DIR',
                    help='the wasp-os tree to build and publish from '
                         '(default: the one this script is in)')
+    p.add_argument('--micropython', metavar='DIR',
+                   help='serve the simulator\'s MicroPython from the site: a '
+                        'directory with micropython.mjs and micropython.wasm '
+                        '(default: the page loads it from the npm CDN, unless '
+                        'the server has it already)')
     args = p.parse_args()
     global TREE
     if args.tree:
@@ -351,6 +363,7 @@ def main():
     shutil.copytree(os.path.join(ROOT, 'tools', 'site'), site,
                     ignore=shutil.ignore_patterns('*.in', 'tests'),
                     dirs_exist_ok=True)
+    build_simulator(site, args.micropython)
     print(f'Updated the pages in {site}' if args.site_only else
           f'Added {version} to {site}')
 
