@@ -5,7 +5,9 @@
 ~~~~~~~~~~~~~~~~~~~~~~~
 
 Allows a very small set of user preferences (including the date and
-time) to be set on the device itself.
+time) to be set on the device itself. Switching Bluetooth off stops the
+watch advertising and drops any connection, so nobody can find it or
+reach its console until it is switched on again.
 
 .. figure:: res/screenshots/SettingsApp.png
     :width: 179

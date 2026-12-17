@@ -5,12 +5,6 @@
 	path = micropython
 	url = https://github.com/wasp-os/micropython
 	branch = wasp-os-fixes
-[submodule "tools/pynus"]
-	path = tools/pynus
-	url = https://github.com/wasp-os/pynus
-[submodule "tools/ota-dfu"]
-	path = tools/ota-dfu
-	url = https://github.com/wasp-os/ota-dfu-python
 [submodule "reloader"]
 	path = reloader
 	url = https://github.com/wasp-os/wasp-reloader

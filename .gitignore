@@ -21,3 +21,6 @@ wasp/version.py
 
 # The simulator's /flash, written by the apps
 /build-sim/
+
+# The website, written by tools/publish.py
+/build-site/

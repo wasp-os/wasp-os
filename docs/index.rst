@@ -16,7 +16,6 @@ Welcome to WASP-OS's documentation!
    appguide
    wasp
    contributing
-   TODO
    license
 
 

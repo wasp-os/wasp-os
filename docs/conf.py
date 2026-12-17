@@ -60,7 +60,8 @@ html_theme_options = {
     'nav_links': [
         {'title': 'Install', 'url': 'install'},
         {'title': 'Apps', 'url': 'apps'},
-        {'title': 'Builds', 'url': 'https://wasp-os.org/', 'external': True},
+        {'title': 'Builds', 'url': 'https://wasp-os.org/builds/', 'external': True},
+        {'title': 'wasp-os.org', 'url': 'https://wasp-os.org/', 'external': True},
     ],
     'show_ai_links': False,
 }
