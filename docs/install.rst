@@ -4,235 +4,21 @@ Installation Guide
 .. contents::
    :local:
 
-.. _Building wasp-os from source:
-
-Building wasp-os from source
-----------------------------
-
-Install prerequisites
-~~~~~~~~~~~~~~~~~~~~~
-
-The Python tooling used to build wasp-os and run the simulator is managed
-with `uv <https://docs.astral.sh/uv/>`_, which also fetches a suitable Python
-(3.14 or later) if your system does not have one. After `installing uv
-<https://docs.astral.sh/uv/getting-started/installation/>`_, run this from
-the top of the wasp-os tree:
+Most people never need to build wasp-os: the latest build for each watch
+is on `wasp-os.org/builds <https://wasp-os.org/builds/>`_. A new watch
+takes two updates over the air, with no tools or disassembly: first the
+:ref:`wasp-bootloader<Installing wasp-bootloader>`, then
+:ref:`wasp-os itself<Installing wasp-os>`. On a PineTime that runs
+InfiniTime or waits in the wasp-bootloader, wasptool does both, and from
+then on it fetches and installs new builds by itself:
 
 .. code-block:: sh
 
-    uv sync
+    uvx wasptool update
 
-This creates a ``.venv`` with everything needed to build firmware and run the
-simulator and its tests. Run ``make`` through uv so that it uses that
-environment, for example ``uv run make -j`nproc` BOARD=pinetime all`` or
-``uv run make check``.
-
-Talking to a watch over Bluetooth (``tools/wasptool``, OTA updates) needs two
-extra modules that build against system libraries, so install their
-development packages first and then add the ``ble`` group. On Debian or
-Ubuntu:
-
-.. code-block:: sh
-
-    sudo apt install libdbus-1-dev libgirepository-2.0-dev libcairo2-dev pkg-config
-    uv sync --group ble
-
-To regenerate the documentation add the ``docs`` group and install graphviz:
-
-.. code-block:: sh
-
-    sudo apt install graphviz
-    uv sync --group docs
-
-Building the firmware also needs the usual build tools, a toolchain for
-the Arm Cortex-M4 and the `picolibc <https://keithp.com/picolibc/>`_ C
-library. Your distribution's packages are fine; the CI uses Ubuntu 24.04's
-gcc-arm-none-eabi 13.2 and picolibc 1.8.6. On Debian or Ubuntu:
-
-.. code-block:: sh
-
-    sudo apt install wget git build-essential unzip \
-      gcc-arm-none-eabi picolibc-arm-none-eabi
-
-.. note::
-
-    There are known problems with toolchains older than gcc-7.3 when
-    link time optimization is enabled during the MicroPython build
-    (LTO is enabled by default).
-
-Install prerequisites via Docker
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-.. note::
-
-    For the Docker-based setup, an x86 host machine running Linux with Xorg is
-    assumed.  Other setups may require some patching for now.
-
-To build or flash wasp-os with Docker, ensure `Docker is installed and set up
-<https://docs.docker.com/engine/install/>`_.
-Then, run the following commands from within the project's root path:
-
-.. code-block:: sh
-
-    make build-docker-image
-    make run-docker-image
-
-This will build the wasp-os Docker image locally and launch an interactive
-container from it.  The Docker container runs BASH from the project's root path
-and all ``make`` commands should be usable from this shell, including ``make
-sim`` and ``make check``.
-
-Some commands that interact with Bluetooth, such as ``wasptool``, require that
-Bluetooth is enabled in the host OS.  Bluetooth devices will then be accessible
-from within the Docker container.
-
-Install prerequisites via Nix
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-.. note::
-
-    This setup method uses the gcc-arm-embedded package from nixpkgs, version
-    14 where nixpkgs has it, which is the toolchain the firmware is tested
-    with; gcc 13 is known to work as well. If you encounter any problems
-    please try the manual installation above and report the issue in the
-    issue tracker.
-
-To build wasp-os with `Nix <https://nixos.org/nix>`_, ensure it is installed
-then open a terminal and run the following command in the wasp-os repository:
-
-.. code-block:: sh
-
-    nix-shell tools/nix/shell.nix
-
-Or if you are using the experimental flake commands:
-
-.. code-block:: sh
-
-    nix develop ./tools/nix
-
-You will be dropped in a shell where all required dependencies are available.
-All ``make`` commands should be usable from this shell.
-
-Build
-~~~~~
-
-Fetch the submodules and the Nordic SoftDevice (the Bluetooth stack) once:
-
-.. code-block:: sh
-
-   make submodules
-   make softdevice
-
-Then build everything for the PineTime, or with ``BOARD=p8`` for the
-Colmi P8 (see :ref:`Device Support`):
-
-.. code-block:: sh
-
-    uv run make -j `nproc` BOARD=pinetime all
-
-The output is stored in ``build-pinetime/`` (or ``build-p8/``). The
-packages are named after the board and the version, so packages for
-different watches can't be mixed up once copied elsewhere:
-
-* ``wasp-os-pinetime-<version>.zip``: the main OS image, installed over the
-  air (see :ref:`wasptool for GNU/Linux`). Builds before December 2026
-  called it ``micropython.zip``.
-* ``bootloader.hex`` and ``bootloader-daflasher-pinetime-<version>.zip``: the
-  wasp-bootloader
-* ``reloader*-pinetime-<version>.zip``: the reloader, used to install or
-  update the bootloader over the air
-
-To build only the main OS image use ``uv run make -j `nproc` BOARD=pinetime
-micropython``, and to build the optional apps in ``apps/`` (which can be copied
-to the watch at run time) use ``uv run make apps``.
-
-To run the simulator and its test suite (no toolchain needed):
-
-.. code-block:: sh
-
-    uv run make sim
-    uv run make check
-
-To rebuild the documentation:
-
-.. code-block:: sh
-
-    uv run --group docs make docs
-
-The docs will be browsable in ``docs/build/html`` as per Sphinx standards.
-
-About the MicroPython build
-~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-wasp-os builds against upstream `MicroPython <https://micropython.org/>`_
-using its nrf port. Everything wasp-os needs on top of that lives in this
-repository rather than in a MicroPython fork:
-
-* ``wasp/boards/pinetime/micropython/`` is an out-of-tree board definition,
-  passed to the nrf port as ``BOARD_DIR``: the board configuration, pin map and
-  linker scripts.
-* ``wasp/modules/waspnrf/`` is a small C module with the glue the board needs:
-  starting the low frequency clock safely after the bootloader, the watchdog
-  feeding, entering the bootloader for OTA updates and the Bluetooth console
-  status.
-* ``wasp/modules/bma42x-upy`` is the step counter driver, built as a user C
-  module.
-
-The ``micropython`` submodule points at a branch that is upstream MicroPython
-plus nrf port fixes that have been submitted upstream but not merged yet;
-once they are, it can point at upstream directly.
-
-Custom builds
--------------
-
-Wasp-os can be configured to include a custom selection of apps and watch faces using the wasp.toml file.
-There are many more apps available than can fit on a device. Choose your favorites and roll your own flavor of wasp.
-Apps that are configured as quick_ring will be automatically added to the wasp quick ring (swipe left and right from
-the watch face). If an app is configured with auto load it will load into memory at startup and any apps that
-are not auto loaded can be enabled using the software app. Add as many watch faces as you like and switch
-between them using the faces app.
-
-
-Binary downloads
-----------------
-
-The wasp-os project provides two different forms of binary downloads:
-
-1. Official releases
-2. Continuous Integration (CI) builds
-
-Official releases are the recommended binary releases for wasp-os. They contain
-this documentation together a set of binaries for each of the supported devices
-in appropriately names directories (``build-<board>/``). The official release
-can be downloaded from:
-`https://github.com/wasp-os/wasp-os/releases
-<https://github.com/wasp-os/wasp-os/releases>`_ .
-
-The CI builds are built automatically whenever the wasp-os source code is
-changed. That means the builds are less well tested than the official
-releases but they contain all the recently added features and fixes so if
-you want to run the latest and greatest wasp-os on your watch then the CI
-builds are fo you. To download the latest CI build you need to be logged
-into a github account and you can navigate to the latest CI build using
-the link below (follow the link to the most recent "workflow run results"
-and then scroll down to find the artifacts):
-`https://github.com/wasp-os/wasp-os/actions?query=is%3Asuccess+branch%3Amain+workflow%3Abinary
-<https://github.com/wasp-os/wasp-os/actions?query=is%3Asuccess+branch%3Amain+workflow%3Abinary>`_ .
-
-.. warning::
-
-    If you have a sealed device (e.g. no means to debrick your watch using
-    an SWD debug probe) then be aware that, because CI builds are cutting
-    edge, there is a small risk of bricking. In particular it is
-    strongly recommended not to install the bootloader from the CI builds
-    on sealed devices. Instead use the bootloader from the previous official
-    release. If in doubt... wait!
-
-If you fork the wasp-os repo on github then CI builds will automatically be
-enabled for your fork too! This can be very useful as any changes you commit to
-the repo will be automatically tested and github will share the results with
-you. You can also download *your* CI builds for testing using a similar
-approach to the one above.
+:ref:`Device Support` says how to install on each watch.
+:ref:`Building wasp-os from source` is for when you want to change wasp-os
+or pick your own apps.
 
 .. _Device Support:
 
@@ -284,9 +70,10 @@ screen, a step counter and a heart rate sensor.
 
 wasp-os can be installed directly from the factory default operating
 system using an over-the-air update with no tools or disassembly
-required. Gadgetbridge for Android can be used to install both the
-:ref:`wasp-bootloader<Bootloader Gadgetbridge>` and the
-:ref:`main OS image<Main OS Gadgetbridge>`.
+required. wasptool, from a computer with Bluetooth, or Gadgetbridge for
+Android can be used to install both the
+:ref:`wasp-bootloader<Installing wasp-bootloader>` and the
+:ref:`main OS image<Installing wasp-os>`.
 
 .. note::
 
@@ -316,13 +103,12 @@ The simulator has large quantities of memory and, whilst useful for
 exploring wasp-os and testing your programs are syntactically correct,
 it is not a substitute for testing on real hardware. See
 :ref:`Testing on the simulator` for more details on how to use the
-simulator.
-
-To launch the simulator try:
+simulator. It runs from a checkout of the source, see
+:ref:`Building wasp-os from source`:
 
 .. code-block:: sh
 
-    make sim
+    uv run make sim
 
 Colmi P8
 ~~~~~~~~
@@ -377,6 +163,50 @@ DaFlasher for Android can be used to install both the
     MicroPython yet (the PineTime's in ``wasp/boards/pinetime/micropython``
     is the model to follow). Older releases support it.
 
+.. _Getting a build:
+
+Getting a build
+---------------
+
+`wasp-os.org/builds <https://wasp-os.org/builds/>`_ has the latest build
+for each supported watch. Its files carry the board and the version in
+their names:
+
+* ``wasp-os-<board>-<version>.zip``: wasp-os itself, see
+  :ref:`Installing wasp-os`.
+* ``reloader-mcuboot-<board>-<version>.zip``: installs the wasp-bootloader
+  on a PineTime that runs InfiniTime.
+* ``reloader-<board>-<version>.zip``: updates the wasp-bootloader on a
+  watch that has it already.
+* ``bootloader-daflasher-<board>-<version>.zip``: installs the
+  wasp-bootloader with DaFlasher.
+* ``bootloader.hex``: the wasp-bootloader and the SoftDevice, for an
+  :ref:`SWD programmer<Bootloader SWD>`.
+
+Builds from before December 2026 called these ``micropython.zip``,
+``reloader-mcuboot.zip`` and so on. On a watch that runs wasp-os,
+``wasptool update`` downloads the right build itself, so there is nothing
+to download by hand. Older releases, back to 0.4, are on
+`GitHub <https://github.com/wasp-os/wasp-os/releases>`_.
+
+Every change to wasp-os is also built by its continuous integration (CI).
+Those builds are less tested than the published ones. To try one, log in
+to GitHub, open the
+`latest successful run <https://github.com/wasp-os/wasp-os/actions?query=is%3Asuccess+branch%3Amain+workflow%3Abinary>`_
+and download its artifacts. A fork of wasp-os on GitHub builds its own
+changes the same way.
+
+.. warning::
+
+    If you have a sealed device (e.g. no means to debrick your watch using
+    an SWD debug probe) then be aware that, because CI builds are cutting
+    edge, there is a small risk of bricking. In particular it is
+    strongly recommended not to install the bootloader from the CI builds
+    on sealed devices. Instead use the bootloader from a published build.
+    If in doubt... wait!
+
+.. _Installing wasp-bootloader:
+
 Installing wasp-bootloader
 --------------------------
 
@@ -392,6 +222,33 @@ Installing wasp-bootloader
     restarts keeps the bootloader in OTA update mode, where
     ``wasp-os-pinetime-<version>.zip`` can be sent again.
 
+.. _Bootloader wasptool:
+
+wasptool
+~~~~~~~~
+
+From a computer with Bluetooth, wasptool installs wasp-os on a PineTime
+that runs InfiniTime: the wasp-bootloader first, then wasp-os itself.
+
+* Ensure the watch is fully charged first. Running out of power during
+  this process can brick sealed devices.
+* Wake the watch so that InfiniTime shows a watch face, then run:
+
+  .. code-block:: sh
+
+      uvx wasptool update
+
+* wasptool downloads the reloader and wasp-os from
+  `wasp-os.org/builds <https://wasp-os.org/builds/>`_ and sends the
+  reloader. The watch restarts into it, and it draws a small blue pine
+  cone that slowly turns white; this takes a few minutes. Once the watch
+  shows the wasp-os logo, wasptool sends wasp-os itself.
+
+To send a reloader you have yourself instead, use
+``uvx wasptool ota reloader-mcuboot-pinetime-<version>.zip``. The watch
+then waits in :ref:`OTA update mode<OTA update mode>` for
+:ref:`wasp-os itself<Main OS wasptool>`.
+
 .. _Bootloader Gadgetbridge:
 
 Gadgetbridge for Android
@@ -403,7 +260,7 @@ can be used to install wasp-bootloader:
 * Ensure the watch is fully charged before attempting to install the
   wasp-bootloader. Running out of power during this process can brick
   sealed devices.
-* Copy ``reloader-mcuboot-pinetime-<version>.zip`` (see :ref:`Building wasp-os from source`) to
+* Copy ``reloader-mcuboot-pinetime-<version>.zip`` (see :ref:`Getting a build`) to
   your Android device and download
   `Gadgetbridge <https://f-droid.org/en/packages/nodomain.freeyourgadget.gadgetbridge/>`_
   for Android if you do not already have it.
@@ -452,8 +309,7 @@ To install the bootloader using DaFlasher for Android:
   and copy the DaFlasher bootloaders to your Android device. You will need
   `DaFitBootloader23Hacked.bin <https://github.com/atc1441/DaFlasherFiles/blob/master/DaFitBootloader23Hacked.bin>`_ and
   `FitBootloaderDFU2.0.1.zip <https://github.com/atc1441/DaFlasherFiles/blob/master/FitBootloaderDFU2.0.1.zip>`_.
-* Copy ``bootloader-daflasher-<board>-<version>.zip`` (see :ref:`Building wasp-os from source`
-  above) to your Android device.
+* Copy ``bootloader-daflasher-<board>-<version>.zip`` (see :ref:`Getting a build`) to your Android device.
 * Open the app and connect to the device (e.g. *Y7S* if you have a developer
   edition PineTime).
 * Read the disclaimer carefully, then click **Ok**.
@@ -541,7 +397,7 @@ Installing wasp-os
     Updating from wasp-os 0.4 or an earlier build? The filesystem on the
     watch is reformatted on the first boot, because LittleFS now uses the
     flash chip's 4 KiB blocks. Copy anything you want to keep off ``/flash``
-    first (``tools/wasptool --pull``), and expect the default ``main.py``
+    first (``wasptool pull``), and expect the default ``main.py``
     afterwards.
 
     Going back the other way needs a step more: an older build hangs at
@@ -549,7 +405,43 @@ Installing wasp-os
     filesystem from the running watch first, then flash the older build,
     which formats the empty chip on its first boot::
 
-        tools/wasptool --wipe --ota micropython.zip
+        wasptool ota --wipe micropython.zip
+
+.. _Main OS wasptool:
+
+wasptool
+~~~~~~~~
+
+On a watch that runs wasp-os, wasptool asks the watch which board it is,
+downloads the latest build for it and installs it:
+
+.. code-block:: sh
+
+    uvx wasptool update
+
+``uvx`` runs wasptool straight from `PyPI <https://pypi.org/project/wasptool/>`_;
+``uv tool install wasptool`` installs it as a command. ``uv`` itself is
+`a single download <https://docs.astral.sh/uv/getting-started/installation/>`_.
+
+``wasptool update`` also installs wasp-os on a watch that waits in
+:ref:`OTA update mode<OTA update mode>`, such as one that has just got the
+wasp-bootloader; it tells the board from the name the bootloader
+advertises. To install another build, such as one of your own (see
+:ref:`Building wasp-os from source`), give wasptool the file. If the watch
+is running wasp-os, the command puts it into OTA update mode first:
+
+.. code-block:: sh
+
+    uvx wasptool ota wasp-os-pinetime-<version>.zip
+
+A full update takes a little over three minutes. If the watch is already in
+OTA update mode (it advertises as *PineDFU*), the same command finds it there
+and goes straight to the upload. With more than one watch around, pick one
+with ``--device`` and its name or Bluetooth address (``wasptool scan`` lists
+them).
+
+wasptool exits with a non-zero status if the update fails. A failed update
+leaves the watch in OTA update mode, so you can simply try again.
 
 .. _Main OS Gadgetbridge:
 
@@ -558,7 +450,7 @@ Gadgetbridge for Android
 
 To install the main firmware using Gadgetbridge for Android:
 
-* Copy ``wasp-os-<board>-<version>.zip`` (see :ref:`Building wasp-os from source`) to
+* Copy ``wasp-os-<board>-<version>.zip`` (see :ref:`Getting a build`) to
   your Android device and download
   `Gadgetbridge <https://f-droid.org/en/packages/nodomain.freeyourgadget.gadgetbridge/>`_
   for Android if you do not already have it.
@@ -587,7 +479,7 @@ DaFlasher for Android
 
 To install the main firmware using DaFlasher for Android:
 
-* Copy ``wasp-os-<board>-<version>.zip`` (see :ref:`Building wasp-os from source`) to
+* Copy ``wasp-os-<board>-<version>.zip`` (see :ref:`Getting a build`) to
   your Android device and download
   `DaFlasher <https://play.google.com/store/apps/details?id=com.atcnetz.paatc.patc>`_
   if you do not already have it.
@@ -599,32 +491,173 @@ To install the main firmware using DaFlasher for Android:
 * When the upload is complete the watch will reboot and launch the digital
   clock application.
 
-.. _wasptool for GNU/Linux:
+.. _Building wasp-os from source:
 
-wasptool for GNU/Linux
-~~~~~~~~~~~~~~~~~~~~~~
+Building wasp-os from source
+----------------------------
 
-To install the main firmware from a GNU/Linux workstation, set up the ``ble``
-environment (``uv sync --group ble``). If the watch is running wasp-os, one
-command puts it into :ref:`OTA update mode<OTA update mode>` and uploads
-``wasp-os-<board>-<version>.zip`` (see :ref:`Building wasp-os from source`):
+You need this only to change wasp-os or to pick your own apps; to run it,
+start from :ref:`Getting a build`.
 
-.. code-block:: sh
+Install prerequisites
+~~~~~~~~~~~~~~~~~~~~~
 
-    uv run --group ble tools/wasptool --ota build-pinetime/wasp-os-pinetime-*.zip
-
-A full update takes about three and a half minutes.
-
-If the watch is already in OTA update mode, use ota-dfu directly with the
-watch's Bluetooth address (``bluetoothctl scan le`` lists it; the bootloader
-advertises as *PineDFU*):
+The Python tooling used to build wasp-os and run the simulator is managed
+with `uv <https://docs.astral.sh/uv/>`_, which also fetches a suitable Python
+(3.14 or later) if your system does not have one. After `installing uv
+<https://docs.astral.sh/uv/getting-started/installation/>`_, run this from
+the top of the wasp-os tree:
 
 .. code-block:: sh
 
-    uv run --group ble tools/ota-dfu/dfu.py --legacy \
-      -z build-pinetime/wasp-os-pinetime-*.zip -a A0:B1:C2:D3:E3:F5
+    uv sync
 
-Both exit with a non-zero status if the update fails.
+This creates a ``.venv`` with everything needed to build firmware and run the
+simulator and its tests. Run ``make`` through uv so that it uses that
+environment, for example ``uv run make -j`nproc` BOARD=pinetime all`` or
+``uv run make check``.
+
+Talking to a watch over Bluetooth (OTA updates, the console, setting the
+time) uses ``wasptool``, which is a separate package with its own
+environment, published on `PyPI <https://pypi.org/project/wasptool/>`_.
+Install it as a command with:
+
+.. code-block:: sh
+
+    uv tool install wasptool
+
+See ``tools/wasptool/README.md`` for everything it can do. To try changes
+to wasptool itself, install it from the tree instead:
+``uv tool install ./tools/wasptool``.
+
+To regenerate the documentation add the ``docs`` group and install graphviz:
+
+.. code-block:: sh
+
+    sudo apt install graphviz
+    uv sync --group docs
+
+Building the firmware also needs the usual build tools, a toolchain for
+the Arm Cortex-M4 and the `picolibc <https://keithp.com/picolibc/>`_ C
+library. Your distribution's packages are fine; the CI uses Ubuntu 24.04's
+gcc-arm-none-eabi 13.2 and picolibc 1.8.6. On Debian or Ubuntu:
+
+.. code-block:: sh
+
+    sudo apt install wget git build-essential unzip \
+      gcc-arm-none-eabi picolibc-arm-none-eabi
+
+.. note::
+
+    There are known problems with toolchains older than gcc-7.3 when
+    link time optimization is enabled during the MicroPython build
+    (LTO is enabled by default).
+
+Install prerequisites via Nix
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. note::
+
+    This setup method uses the gcc-arm-embedded package from nixpkgs, version
+    14 where nixpkgs has it, which is the toolchain the firmware is tested
+    with; gcc 13 is known to work as well. If you encounter any problems
+    please try the manual installation above and report the issue in the
+    issue tracker.
+
+To build wasp-os with `Nix <https://nixos.org/nix>`_, ensure it is installed
+then open a terminal and run the following command in the wasp-os repository:
+
+.. code-block:: sh
+
+    nix-shell tools/nix/shell.nix
+
+Or if you are using the experimental flake commands:
+
+.. code-block:: sh
+
+    nix develop ./tools/nix
+
+You will be dropped in a shell where all required dependencies are available.
+All ``make`` commands should be usable from this shell.
+
+Build
+~~~~~
+
+Fetch the submodules and the Nordic SoftDevice (the Bluetooth stack) once:
+
+.. code-block:: sh
+
+   make submodules
+   make softdevice
+
+Then build everything for the PineTime, or with ``BOARD=p8`` for the
+Colmi P8 (see :ref:`Device Support`):
+
+.. code-block:: sh
+
+    uv run make -j `nproc` BOARD=pinetime all
+
+The output is stored in ``build-pinetime/`` (or ``build-p8/``). The
+packages are named after the board and the version, so packages for
+different watches can't be mixed up once copied elsewhere:
+
+* ``wasp-os-pinetime-<version>.zip``: the main OS image, installed over the
+  air (see :ref:`wasptool<Main OS wasptool>`). Builds before December 2026
+  called it ``micropython.zip``.
+* ``bootloader.hex`` and ``bootloader-daflasher-pinetime-<version>.zip``: the
+  wasp-bootloader
+* ``reloader*-pinetime-<version>.zip``: the reloader, used to install or
+  update the bootloader over the air
+
+To build only the main OS image use ``uv run make -j `nproc` BOARD=pinetime
+micropython``, and to build the optional apps in ``apps/`` (which can be copied
+to the watch at run time) use ``uv run make apps``.
+
+To run the simulator and its test suite (no toolchain needed):
+
+.. code-block:: sh
+
+    uv run make sim
+    uv run make check
+
+To rebuild the documentation:
+
+.. code-block:: sh
+
+    uv run --group docs make docs
+
+The docs will be browsable in ``docs/build/html`` as per Sphinx standards.
+
+About the MicroPython build
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+wasp-os builds against upstream `MicroPython <https://micropython.org/>`_
+using its nrf port. Everything wasp-os needs on top of that lives in this
+repository rather than in a MicroPython fork:
+
+* ``wasp/boards/pinetime/micropython/`` is an out-of-tree board definition,
+  passed to the nrf port as ``BOARD_DIR``: the board configuration, pin map and
+  linker scripts.
+* ``wasp/modules/waspnrf/`` is a small C module with the glue the board needs:
+  starting the low frequency clock safely after the bootloader, the watchdog
+  feeding, entering the bootloader for OTA updates and the Bluetooth console
+  status.
+* ``wasp/modules/bma42x-upy`` is the step counter driver, built as a user C
+  module.
+
+The ``micropython`` submodule points at a branch that is upstream MicroPython
+plus nrf port fixes that have been submitted upstream but not merged yet;
+once they are, it can point at upstream directly.
+
+Custom builds
+~~~~~~~~~~~~~
+
+Wasp-os can be configured to include a custom selection of apps and watch faces using the wasp.toml file.
+There are many more apps available than can fit on a device. Choose your favorites and roll your own flavor of wasp.
+Apps that are configured as quick_ring will be automatically added to the wasp quick ring (swipe left and right from
+the watch face). If an app is configured with auto load it will load into memory at startup and any apps that
+are not auto loaded can be enabled using the software app. Add as many watch faces as you like and switch
+between them using the faces app.
 
 .. _Troubleshooting:
 
@@ -740,7 +773,7 @@ these will be executed to boot the watch:
 One of the most powerful troubleshooting techniques (and one that is usually
 effective in debugging "black screen" issues) is to switch to safe mode and
 run the contents of ``main.py`` by hand using a bluetooth console (typically
-either ``wasptool --console`` or an Android tool such as Serial Bluetooth
+either ``wasptool console`` or an Android tool such as Serial Bluetooth
 Terminal). Either the watch will start running when started by hand or it will
 issue diagnostics via the console which can be captured and shared via the
 `issue tracker <https://github.com/wasp-os/wasp-os/issues>`_.
@@ -761,7 +794,7 @@ to upload a new version:
 
 .. code-block:: sh
 
-   tools/wasptool --upload wasp/main.py
+   wasptool push wasp/main.py main.py
 
 .. note::
 
