@@ -238,10 +238,10 @@ explain why an application can fit in one form but not another:
 * **RAM** is used by the running MicroPython interpreter, application objects,
   display buffers and the compiler. RAM is limited, and the simulator does not
   reproduce the memory limits of a physical watch.
-* **``/flash``** is the persistent filesystem on the watch. Uploaded Python
-  source and ``.mpy`` modules, ``main.py``, settings and application data such
-  as logs remain there across reboots. In the simulator, ``build-sim/flash``
-  stands in for this filesystem.
+* **External flash** is a separate chip that holds ``/flash``, the persistent
+  filesystem on the watch. Uploaded Python source and ``.mpy`` modules,
+  ``main.py``, settings and application data such as logs remain there across
+  reboots. In the simulator, ``build-sim/flash`` stands in for this filesystem.
 * **The firmware image and frozen modules** occupy internal flash. Frozen
   modules are precompiled and can execute directly from internal flash, which
   leaves more RAM available than loading an application from ``/flash``.
@@ -255,7 +255,8 @@ The loading method therefore affects both persistence and RAM use:
    running module.
 3. Uploading a precompiled ``.mpy`` file avoids compiling the source on the
    watch, but the module still has the RAM overhead of an application loaded
-   from the filesystem.
+   from the filesystem. Modules uploaded to ``apps/`` are added to the software
+   list automatically, see :ref:`Auto loading applications in flash`.
 4. Freezing an application into the firmware provides the lowest RAM overhead
    and is the best option for applications that are too large to compile or
    run comfortably from ``/flash``.
@@ -475,6 +476,8 @@ To freeze your app into the wasp-os binary add it to the wasp.toml file.
         ./tools/wasptool\
             --exec wasp/drivers/cst816s.py\
             --eval "watch.touch = CST816S(watch.i2c)"`
+
+.. _Auto loading applications in flash:
 
 Auto loading applications in flash
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

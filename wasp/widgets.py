@@ -123,6 +123,7 @@ class NotificationBar:
     """Show BT status and if there are pending notifications."""
     def __init__(self, x=0, y=0):
         self._pos = (x, y)
+        self._state = 0
 
     def draw(self):
         """Draw the notification widget from scratch."""
@@ -170,6 +171,7 @@ class StatusBar:
         self._clock = Clock()
         self._meter = BatteryMeter()
         self._notif = NotificationBar()
+        self._sec = None
 
     @property
     def clock(self):
@@ -189,10 +191,16 @@ class StatusBar:
         self._notif.draw()
 
     def update(self):
-        """Lazily update the status bar.
+        """Lazily update the status bar, at most once a second.
 
         :returns: True if any widget was redrawn, False otherwise.
         """
+        # Some apps tick faster than the battery should be sampled
+        sec = wasp.watch.rtc.get_localtime()[5]
+        if sec == self._sec:
+            return False
+        self._sec = sec
+
         updated = False
         updated |= self._clock.update()
         updated |= self._meter.update()
