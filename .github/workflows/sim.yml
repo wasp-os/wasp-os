@@ -30,3 +30,12 @@ jobs:
       run:  |
           SDL_VIDEODRIVER=dummy \
           uv run make check
+
+    - name: Run the wasptool tests
+      id:   run-wasptool-tests
+      working-directory: tools/wasptool
+      run:  uv run --locked pytest
+
+    - name: Run the website tests
+      id:   run-site-tests
+      run:  node --test tools/site/tests/*.test.mjs
