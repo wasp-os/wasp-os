@@ -20,6 +20,18 @@ auto_load = true
 [[app]]
 file = 'apps/calculator.py'
 
+[[app]]
+file = 'apps/flashlight.py'
+
+[[app]]
+file = 'apps/music_player.py'
+
+[[app]]
+file = 'apps/phone_finder.py'
+
+[[app]]
+file = 'apps/weather.py'
+
 [[app]] # If only one watch face is included this app can be removed
 file = 'apps/faces.py'
 auto_load = true
