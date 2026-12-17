@@ -3,6 +3,7 @@
 
 """Enabling applications with the Software app."""
 
+import json
 import sys
 
 import pytest
@@ -45,3 +46,16 @@ def test_enable_and_disable(software):
 def test_an_app_that_cannot_load_is_unticked(software):
     assert not tap(software, 'apps.bad_upload').state
     assert not wasp.system.launcher_ring
+
+def test_an_uploaded_app_that_is_now_built_in(tmp_path, monkeypatch):
+    # Enabled from /flash/apps before an update that includes the app
+    (tmp_path / 'settings.json').write_text(json.dumps(
+        {'apps': ['apps.music_player.MusicPlayerApp']}))
+    monkeypatch.chdir(tmp_path)
+    system = wasp.Manager()
+    system.register_defaults()
+    system._load_settings()
+    classes = [type(a) for a in system.launcher_ring]
+    modules = {c.__name__: c.__module__ for c in classes}
+    assert modules['MusicPlayerApp'] == 'apps.user.music_player'
+    assert 'TimerApp' not in modules
