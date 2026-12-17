@@ -620,6 +620,20 @@ To run the simulator and its test suite (no toolchain needed):
     uv run make sim
     uv run make check
 
+There is also a `simulator that runs in a web browser
+<https://wasp-os.org/simulator/>`_, on MicroPython's WebAssembly port. ``uv run make browser`` builds it into ``build-browser``;
+serve that directory, for example with ``python3 -m http.server -d
+build-browser``, and open it. The watch's display, touch panel and motor use
+the real drivers there, and since it is MicroPython rather than CPython it
+behaves more like the watch, but viper and native code run as bytecode.
+The page's controls keep the display on (the watch blanks it after 15
+seconds otherwise), take steps, set the battery voltage and the charger,
+and hang the system manager in Python code, which the watchdog interrupts
+with the crash screen, or in C, after which it restarts the watch and the
+About app shows the hang, as on the PineTime. What the watch keeps in
+``/flash``, such as its settings, is kept in the browser's storage until
+it is wiped from the page.
+
 To rebuild the documentation:
 
 .. code-block:: sh

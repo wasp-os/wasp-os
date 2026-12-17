@@ -9,6 +9,7 @@ cscope.out
 docs/build
 attic/
 wasp/boards/*/watch.py
+!wasp/boards/browser/watch.py
 wasp/boards/manifest_user_apps.py
 wasp/apps/user
 wasp/appregistry.py
@@ -24,3 +25,6 @@ wasp/version.py
 
 # The website, written by tools/publish.py
 /build-site/
+
+# The browser simulator, written by tools/browser.py
+/build-browser/

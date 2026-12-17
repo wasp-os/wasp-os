@@ -1,0 +1,345 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: LGPL-3.0-or-later -->
+<!-- Copyright (C) 2026 Michiel W. Beijen -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>wasp-os simulator</title>
+<style>
+  :root {
+    --bg: #f4f4f2;
+    --fg: #1d1d1b;
+    --muted: #6b6b66;
+    --accent: #d4521c;
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #161615; --fg: #ececea; --muted: #9a9a94; --accent: #f07a45; }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px 16px;
+    background: var(--bg);
+    color: var(--fg);
+    font: 16px/1.5 system-ui, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+  }
+  h1 { font-size: 1.4rem; margin: 0; }
+  p { margin: 0; color: var(--muted); max-width: 30rem; text-align: center; }
+  a { color: var(--accent); }
+  #watch {
+    position: relative;
+    width: 337px;
+    height: 427px;
+    background: url(skin.png) no-repeat;
+    touch-action: none;
+    user-select: none;
+    flex: none;
+  }
+  #screen {
+    position: absolute;
+    left: 53px;
+    top: 93px;
+    width: 240px;
+    height: 240px;
+    image-rendering: pixelated;
+    cursor: pointer;
+  }
+  #button {
+    position: absolute;
+    left: 0;
+    top: 150px;
+    width: 30px;
+    height: 120px;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+  }
+  #watch.buzz { animation: buzz 60ms linear infinite; }
+  @keyframes buzz {
+    0%, 100% { transform: translate(0, 0); }
+    25% { transform: translate(-2px, 1px); }
+    75% { transform: translate(2px, -1px); }
+  }
+  .controls { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; }
+  .controls label { display: flex; gap: 6px; align-items: center; }
+  .controls button {
+    font: inherit;
+    padding: 4px 14px;
+    border: 1px solid var(--muted);
+    border-radius: 6px;
+    background: transparent;
+    color: var(--fg);
+    cursor: pointer;
+  }
+  .controls output { font-variant-numeric: tabular-nums; min-width: 3.5em; }
+  #status { font-size: 0.9rem; min-height: 1.5em; }
+  @media (max-width: 380px) {
+    #watch { transform: scale(0.9); margin: -20px 0; }
+  }
+</style>
+</head>
+<body>
+<h1>wasp-os simulator</h1>
+<p>wasp-os running on MicroPython in your browser. Swipe or tap the screen,
+  and press the button on the left side of the watch. The arrow keys swipe
+  too, and Enter presses the button.</p>
+<div id="watch">
+  <canvas id="screen" width="240" height="240"></canvas>
+  <button id="button" aria-label="Button"></button>
+</div>
+<div class="controls">
+  <button id="step">Take a step</button>
+  <button id="hang">Hang</button>
+  <button id="hang-hard">Hang in C</button>
+  <button id="wipe">Wipe flash</button>
+  <label><input type="checkbox" id="charger"> On the charger</label>
+  <label><input type="checkbox" id="keep-on" checked> Keep the display on</label>
+  <label>Battery <input type="range" id="voltage" min="3300" max="4200"
+    step="10" value="3900"> <output id="volts">3.90 V</output></label>
+</div>
+<div id="status">Loading MicroPython…</div>
+<p><a href="https://github.com/wasp-os/wasp-os">wasp-os on GitHub</a></p>
+
+<script type="module">
+import { start, Gesture, WIDTH, HEIGHT } from './wasp.mjs';
+
+// MicroPython from the site itself if it has a copy (tools/browser.py
+// --micropython), or else the PyScript build from the npm CDN
+const CDN = 'https://cdn.jsdelivr.net/npm/@micropython/micropython-webassembly-pyscript@1.29.0-6/micropython.mjs';
+const status = document.getElementById('status');
+const local = await fetch('micropython/micropython.mjs', {method: 'HEAD'});
+let loadMicroPython;
+try {
+  ({ loadMicroPython } = await import(local.ok ? './micropython/micropython.mjs' : CDN));
+} catch (e) {
+  status.textContent = 'MicroPython did not load: ' + e.message;
+  throw e;
+}
+
+const canvas = document.getElementById('screen');
+const ctx = canvas.getContext('2d');
+const watchEl = document.getElementById('watch');
+
+async function load() {
+  status.textContent = 'Loading wasp-os…';
+  const names = await (await fetch('files.json')).json();
+  const sources = await Promise.all(
+    names.map(name => fetch('wasp/' + name).then(r => r.text())));
+  const files = Object.fromEntries(names.map((name, i) => [name, sources[i]]));
+  status.textContent = 'Starting MicroPython…';
+  const mp = await loadMicroPython({
+    stdout: line => console.log(line),
+    stderr: line => console.error(line),
+  });
+  status.textContent = 'Starting wasp-os…';
+  let backlight = 1;
+  const watch = start(mp, files, {
+    backlight: level => {
+      backlight = level;
+      canvas.style.filter = level ? `brightness(${0.6 + 0.2 * level})` : 'brightness(0)';
+    },
+    motor: duty => watchEl.classList.toggle('buzz', duty > 0),
+    powerOff: () => {
+      off = true;
+      status.textContent = 'The battery is empty: put the watch on the charger to start it again.';
+    },
+    // The hang report survives the reset as it does in the watch's RAM
+    lastHang: JSON.parse(sessionStorage.getItem('wasp-hang') ?? 'null'),
+    reset: hang => {
+      sessionStorage.setItem('wasp-hang', JSON.stringify(hang));
+      sessionStorage.setItem('wasp-reset', '1');
+      saveFlash();
+      location.reload();
+    },
+    // What the watch keeps in /flash (its settings, say) survives too
+    flash: JSON.parse(localStorage.getItem('wasp-flash') ?? '{}'),
+  });
+  return {watch, asleep: () => backlight === 0};
+}
+
+// Keep /flash in the browser's storage: now and then, and before the
+// page goes, unless the flash is being wiped
+let wiping = false;
+let flashSaved = '';
+function saveFlash() {
+  if (wiping || !sim) {
+    return;
+  }
+  const snapshot = JSON.stringify(sim.watch.flash());
+  if (snapshot !== flashSaved) {
+    localStorage.setItem('wasp-flash', snapshot);
+    flashSaved = snapshot;
+  }
+}
+setInterval(saveFlash, 2000);
+window.addEventListener('pagehide', saveFlash);
+
+// Switched off for an empty battery: no more ticks until the charger
+// restarts it
+let off = false;
+
+let sim;
+try {
+  sim = await load();
+  status.textContent = '';
+  if (sessionStorage.getItem('wasp-reset')) {
+    sessionStorage.removeItem('wasp-reset');
+    status.textContent = 'The watchdog restarted the watch after the hang: ' +
+      'the About app shows it under Last hang.';
+  }
+} catch (e) {
+  status.textContent = 'wasp-os did not start: ' + e.message;
+  throw e;
+}
+const {watch} = sim;
+
+function tick() {
+  if (off) {
+    return;
+  }
+  try {
+    watch.tick();
+  } catch (e) {
+    status.textContent = e.message;
+  }
+}
+setInterval(tick, 40);
+
+const image = new ImageData(watch.display.pixels, WIDTH, HEIGHT);
+function draw() {
+  const d = watch.display;
+  if (d.dirty) {
+    d.dirty = false;
+    if (d.on) {
+      ctx.putImageData(image, 0, 0);
+    } else {
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    }
+  }
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+
+// A short press of the button, to wake the watch with a tap on its screen
+function press() {
+  watch.button(true);
+  tick();
+  watch.button(false);
+  tick();
+}
+
+let down = null;
+canvas.addEventListener('pointerdown', e => {
+  canvas.setPointerCapture(e.pointerId);
+  down = [e.offsetX, e.offsetY];
+});
+canvas.addEventListener('pointerup', e => {
+  if (!down) return;
+  const scale = WIDTH / canvas.clientWidth;
+  const clamp = v => Math.max(0, Math.min(WIDTH - 1, Math.round(v * scale)));
+  const [x0, y0] = down.map(clamp);
+  const [x, y] = [clamp(e.offsetX), clamp(e.offsetY)];
+  down = null;
+  if (sim.asleep()) {
+    press();
+    return;
+  }
+  const dx = x - x0, dy = y - y0;
+  let gesture = Gesture.TAP;
+  if (Math.abs(dx) + Math.abs(dy) >= 24) {
+    if (Math.abs(dx) > Math.abs(dy)) {
+      gesture = dx > 0 ? Gesture.RIGHT : Gesture.LEFT;
+    } else {
+      gesture = dy > 0 ? Gesture.DOWN : Gesture.UP;
+    }
+  }
+  watch.touch(gesture, x, y);
+  tick();
+});
+
+const button = document.getElementById('button');
+button.addEventListener('pointerdown', () => { watch.button(true); tick(); });
+button.addEventListener('pointerup', () => { watch.button(false); tick(); });
+button.addEventListener('pointerleave', () => watch.button(false));
+
+document.addEventListener('keydown', e => {
+  // As in the SDL simulator, a key shows what is that way: Down swipes up
+  // to the screen below
+  const swipes = {ArrowUp: Gesture.DOWN, ArrowDown: Gesture.UP,
+                  ArrowLeft: Gesture.RIGHT, ArrowRight: Gesture.LEFT};
+  if (e.key in swipes) {
+    e.preventDefault();
+    if (sim.asleep()) {
+      press();
+    } else {
+      watch.touch(swipes[e.key], 120, 120);
+      tick();
+    }
+  } else if (e.key === 'Enter' && e.target === document.body) {
+    e.preventDefault();
+    press();
+  }
+});
+
+document.getElementById('step').addEventListener('click', () => {
+  watch.step();
+  tick();
+});
+
+// The system manager stops, as with a stuck application: the screen
+// freezes. After five seconds the watchdog interrupts stuck Python code
+// with an exception, and the crash screen appears with the traceback
+// behind it. Code stuck in C cannot be interrupted: after ten seconds the
+// watchdog resets the watch, and the About app shows where it hung.
+document.getElementById('hang').addEventListener('click', () => {
+  watch.hang(false);
+  status.textContent = 'The system manager is stuck in Python code. After ' +
+    'five seconds the watchdog interrupts it: swipe the crash screen for ' +
+    'the traceback, and press the button to carry on.';
+});
+document.getElementById('hang-hard').addEventListener('click', () => {
+  watch.hang(true);
+  status.textContent = 'The system manager is stuck in C, where no ' +
+    'exception reaches. After ten seconds the watchdog resets the watch.';
+});
+document.getElementById('wipe').addEventListener('click', () => {
+  wiping = true;
+  localStorage.removeItem('wasp-flash');
+  location.reload();
+});
+
+const volts = document.getElementById('volts');
+const voltage = document.getElementById('voltage');
+const charger = document.getElementById('charger');
+function setVoltage() {
+  watch.voltage(Number(voltage.value));
+  volts.textContent = (voltage.value / 1000).toFixed(2) + ' V';
+}
+voltage.addEventListener('input', setVoltage);
+// The browser may keep the controls' settings over a reload
+setVoltage();
+watch.charge(charger.checked);
+
+// Without it the watch blanks its display after 15 s, as the real one does
+const keepOn = document.getElementById('keep-on');
+watch.keepOn(keepOn.checked);
+keepOn.addEventListener('change', e => watch.keepOn(e.target.checked));
+
+charger.addEventListener('change', e => {
+  if (off && e.target.checked) {
+    // Waking up from off is a restart
+    location.reload();
+    return;
+  }
+  watch.charge(e.target.checked);
+});
+</script>
+</body>
+</html>
