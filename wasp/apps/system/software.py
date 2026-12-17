@@ -117,7 +117,14 @@ class SoftwareApp():
                 label = checkbox.label.replace(' ', '')
                 if checkbox.state:
                     gc.collect()
-                    wasp.system.register('{}.{}App'.format(module, label))
+                    count = len(wasp.system.launcher_ring)
+                    wasp.system.register('{}.{}App'.format(module, label),
+                                         no_except=True)
+                    if len(wasp.system.launcher_ring) == count:
+                        # It did not load: untick it again
+                        checkbox.state = False
+                        checkbox.update()
+                        wasp.watch.vibrator.pulse()
                 else:
                     for app in wasp.system.launcher_ring:
                         if type(app).__name__.startswith(label):
