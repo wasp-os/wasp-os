@@ -339,3 +339,14 @@ def test_gadgetbridge_status(system, capsys):
     assert status['t'] == 'status'
     assert 0 <= status['bat'] <= 100
     assert status['chg'] in (0, 1)
+
+def test_gadgetbridge_version(system, capsys):
+    import json
+    from gadgetbridge import GB
+    from version import VERSION
+    GB({'t': 'ver'})
+    ver, status = [json.loads(l) for l in capsys.readouterr().out.splitlines()]
+    assert ver['t'] == 'ver'
+    assert ver['fw'] == VERSION
+    assert ver['hw']
+    assert status['t'] == 'status'
