@@ -36,11 +36,6 @@ jobs:
       run:  |
           uv run make -j `nproc` submodules
 
-    - name: Download softdevice
-      id:   download-softdevice
-      run:  |
-          uv run make -j `nproc` softdevice
-
     - name: Build wasp-os binary distribution
       id:   binary-distribution
       run:  |

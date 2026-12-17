@@ -6,6 +6,13 @@ MCU_VARIANT = nrf52
 MCU_SUB_VARIANT = nrf52832
 SOFTDEV_VERSION = 6.1.1
 
+# Use the SoftDevice from the bootloader, the one that is flashed, rather
+# than a separate download into the micropython tree
+SOFTDEV_DIR = $(abspath $(BOARD_COMMON)/../../../bootloader/lib/softdevice/s132_nrf52_$(SOFTDEV_VERSION))
+override SOFTDEV_HEX_PATH := $(SOFTDEV_DIR)
+INC += -I$(SOFTDEV_DIR)/s132_nrf52_$(SOFTDEV_VERSION)_API/include
+INC += -I$(SOFTDEV_DIR)/s132_nrf52_$(SOFTDEV_VERSION)_API/include/nrf52
+
 NRF_DEFINES += -DNRF52832_XXAA
 
 MICROPY_VFS_LFS2 = 1

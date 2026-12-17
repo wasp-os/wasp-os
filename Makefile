@@ -87,9 +87,6 @@ reloader: check-submodules bootloader build-$(BOARD_SAFE)
 	done
 	$(PYTHON) tools/tagpkg.py $(BOARD) $(VERSION) build-$(BOARD)/reloader*.zip
 
-softdevice:
-	micropython/ports/nrf/drivers/bluetooth/download_ble_stack.sh
-
 wasp/boards/$(BOARD_SAFE)/watch.py : wasp/boards/$(BOARD_SAFE)/watch.py.in wasp/boards/nrf52832/bluetooth.py
 	(cd wasp; ../tools/preprocess.py boards/$(BOARD)/watch.py.in > boards/$(BOARD)/watch.py) \
 		|| ($(RM) wasp/boards/$(BOARD)/watch.py; false)
