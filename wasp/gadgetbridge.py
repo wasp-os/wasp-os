@@ -16,6 +16,7 @@ Currently implemented messages are:
  * t:"musicinfo", artist,album,track,dur,c(track count),n(track num) -
    currently playing music track
  * t:"call", cmd:"accept/incoming/outgoing/reject/start/end", name: "name", number: "+491234" - call
+ * t:"ver" - ask for the version, answered with t:"ver", fw,hw:string
 
 Every message, known or not, is answered with t:"status", bat:int,
 chg:0/1, volt:float, which Gadgetbridge shows as the battery level.
@@ -23,9 +24,15 @@ chg:0/1, volt:float, which Gadgetbridge shows as the battery level.
 
 import io
 import json
+import os
 import sys
 import wasp
 import time
+
+try:
+    from version import VERSION
+except ImportError:
+    VERSION = 'unknown'
 
 # JSON compatibility
 null = None
@@ -53,6 +60,12 @@ def _status():
            'volt': battery.voltage_mv() / 1000})
 
 
+def _version():
+    # The machine is such as 'COLMI P8 with NRF52832'
+    _send({'t': 'ver', 'fw': VERSION,
+           'hw': os.uname().machine.split(' with ')[0]})
+
+
 def GB(cmd):
     task = cmd['t']
     del cmd['t']
@@ -73,6 +86,8 @@ def GB(cmd):
             wasp.system.set_music_info(cmd)
         elif task == 'weather':
             wasp.system.set_weather_info(cmd)
+        elif task == 'ver':
+            _version()
         else:
             pass
             #_info('Command "{}" is not implemented'.format(cmd))
