@@ -1,6 +1,8 @@
 import draw565
 import fonts
 import pytest
+import wasp
+import widgets
 
 @pytest.fixture
 def draw():
@@ -141,3 +143,26 @@ def test_string_without_width(draw, monkeypatch):
     monkeypatch.setattr(draw, 'fill', lambda *args: pytest.fail('filled'))
     draw.string('AB', 10, 50, justify=1)
     assert display.windows[0][0] == 10
+
+def test_notification_bar_update_before_draw():
+    """An app may update the status bar before anything has drawn it."""
+    widgets.NotificationBar().update()
+
+def test_status_bar_updates_once_a_second(monkeypatch):
+    now = [2026, 12, 17, 10, 30, 0, 3, 351]
+    monkeypatch.setattr(wasp.watch.rtc, 'get_localtime', lambda: tuple(now))
+    bar = widgets.StatusBar()
+    bar.draw()
+    samples = []
+    monkeypatch.setattr(bar._meter, 'update',
+                        lambda: samples.append(now[5]) or False)
+
+    bar.update()
+    assert not bar.update()
+    assert samples == [0]
+
+    now[4:6] = 31, 1
+    assert bar.update()
+    assert samples == [0, 1]
+    now[5] = 2
+    assert not bar.update()
