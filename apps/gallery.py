@@ -76,13 +76,15 @@ class GalleryApp():
         self.files = []
 
     def swipe(self, event):
+        if not self.files:
+            return
         if event[0] == wasp.EventType.LEFT:
             increment = 1
         elif event[0] == wasp.EventType.RIGHT:
             increment = -1
         else:
             increment = 0
-        self.index = (self.index + increment) % (len(self.files) or 1)
+        self.index = (self.index + increment) % len(self.files)
         self._draw()
 
     def _invalid_file(self, filename):
