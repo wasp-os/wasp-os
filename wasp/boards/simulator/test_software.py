@@ -59,3 +59,10 @@ def test_an_uploaded_app_that_is_now_built_in(tmp_path, monkeypatch):
     modules = {c.__name__: c.__module__ for c in classes}
     assert modules['MusicPlayerApp'] == 'apps.user.music_player'
     assert 'TimerApp' not in modules
+
+def test_the_list_is_sorted(software):
+    labels = [checkbox.label for _, checkbox in software.db]
+    assert labels == sorted(labels, key=str.lower)
+    assert 'BadUpload' in labels and 'GoodUpload' in labels
+    # Five to a page, from the top
+    assert [c._im[1] for _, c in software.db[:6]] == [0, 40, 80, 120, 160, 0]
