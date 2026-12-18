@@ -24,6 +24,9 @@ import shutil
 import subprocess
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import news  # noqa: E402
+
 # Where this script and the site's pages are, and the wasp-os tree whose
 # builds are published: the same, unless --tree says otherwise
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -164,18 +167,8 @@ def size(n):
 
 
 def render_notes(notes):
-    """Notes are plain text; lines that start with "- " become a list."""
-    out, items = [], []
-    for line in notes.splitlines() + ['']:
-        if line.startswith('- '):
-            items.append(f'<li>{html.escape(line[2:])}</li>')
-            continue
-        if items:
-            out.append('<ul>' + ''.join(items) + '</ul>')
-            items = []
-        if line.strip():
-            out.append(f'<p>{html.escape(line)}</p>')
-    return '\n'.join(out)
+    """Notes in the Markdown of the news, under the release's heading."""
+    return news.markdown(notes, level=1)
 
 
 def render_files(release):
@@ -340,7 +333,8 @@ def main():
     else:
         commit = git('rev-parse', 'HEAD')
         if args.notes_file:
-            notes = args.notes_file.read().strip()
+            # A news article will do: its title and date are left out
+            notes = news.split(args.notes_file.read())[1]
         elif args.notes is not None:
             notes = args.notes
         else:
@@ -361,8 +355,17 @@ def main():
     # The landing page and its pictures, the style sheet and the pages
     # that talk to the watch
     shutil.copytree(os.path.join(ROOT, 'tools', 'site'), site,
-                    ignore=shutil.ignore_patterns('*.in', 'tests'),
+                    ignore=shutil.ignore_patterns('*.in', '*.md', 'tests'),
                     dirs_exist_ok=True)
+    # The news pages and feed, and the latest news on the landing page
+    articles = news.write(os.path.join(ROOT, 'tools', 'site', 'news'),
+                          site, SITE_URL)
+    landing = os.path.join(site, 'index.html')
+    with open(landing, encoding='utf-8') as f:
+        page = f.read()
+    with open(landing, 'w', encoding='utf-8') as f:
+        f.write(page.replace('<!-- news -->', news.render_list(
+            articles, limit=3, root='news/')))
     build_simulator(site, args.micropython)
     print(f'Updated the pages in {site}' if args.site_only else
           f'Added {version} to {site}')
