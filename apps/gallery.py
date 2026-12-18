@@ -152,6 +152,9 @@ class GalleryApp():
 
         # BMP rows are padded to a multiple of 4 bytes
         stride = (2 * width + 3) & ~3
+        if file.seek(0, 2) < data_offset + stride * height: # check truncation
+            self._invalid_file(filename)
+            return
 
         display.set_window((240 - width) // 2, 0, width, height)
 
