@@ -28,7 +28,13 @@ class FacesApp():
             choices.append(face)
 
         self.choices = choices
+        # Start at the face in use, so leaving at once keeps it
+        current = type(wasp.system.quick_ring[0]).__name__
         self.choice = 0
+        for i, (_, label) in enumerate(choices):
+            if label + 'App' == current:
+                self.choice = i
+                break
         self.si = wasp.widgets.ScrollIndicator()
 
         self._update()
