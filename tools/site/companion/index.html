@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>wasp-os companion</title>
-<meta name="description" content="Set the clock, alarms and watch face of a watch that runs wasp-os, from the browser.">
+<meta name="description" content="Set the clock, alarms and watch face of a watch that runs wasp-os, and put pictures on it, from the browser.">
 <link rel="stylesheet" href="../style.css">
 </head>
 <body>
@@ -12,7 +12,7 @@
 <p class="crumb"><a href="../">wasp-os</a></p>
 <h1>Companion</h1>
 <p class="lede">Set the clock, the alarms and the watch face of a watch that
-runs wasp-os.</p>
+runs wasp-os, and put pictures in its Gallery app.</p>
 
 <p id="unsupported" class="warn" hidden>This browser cannot use Bluetooth. Use
 Chrome or Edge on a computer or on Android. Firefox, Safari and every browser
@@ -60,6 +60,31 @@ switched on.</p>
 <p><select id="face" aria-label="Watch face"></select></p>
 </section>
 
+<section class="step" id="gallery">
+<h2>Gallery</h2>
+<p class="meta">Pictures for the Gallery app; enable it in the Software app
+if it is not in the launcher.</p>
+<ul id="images" class="rows"></ul>
+<label id="drop" class="drop">Drop a picture here, or
+<input id="picture" type="file" accept="image/*"></label>
+<div id="crop" hidden>
+<p class="meta">Drag to move the picture; the square is the watch's screen.</p>
+<canvas id="screen" width="240" height="240"></canvas>
+<p class="row-form">
+<label>Zoom <input id="zoom" type="range" min="0" max="1000" value="0"></label>
+<button id="fill" type="button" class="quiet small">Fill the screen</button>
+<button id="fit" type="button" class="quiet small">Show all of it</button>
+</p>
+<form id="upload" class="row-form">
+<input id="image-name" required pattern="[A-Za-z0-9_\-]{1,24}" maxlength="24"
+ aria-label="Name" title="Up to 24 letters, digits, _ and -">
+<button>Put it on the watch</button>
+<button id="cancel-crop" type="button" class="quiet">Cancel</button>
+</form>
+<progress id="upload-progress" max="1" value="0" hidden></progress>
+</div>
+</section>
+
 <section class="step">
 <h2>Find the watch</h2>
 <p><button id="buzz" class="quiet">Make it buzz</button></p>
@@ -84,6 +109,7 @@ the same way; pairing is planned.</li>
 <script type="module">
 import {NUS, Console} from '../lib/console.js';
 import * as watch from './companion.js';
+import * as image from './image.js';
 
 const $ = id => document.getElementById(id);
 let device = null, repl = null;
@@ -214,6 +240,132 @@ async function showFaces() {
   if (match) $('face').value = match;
 }
 
+async function showImages() {
+  const names = await watch.images(repl);
+  $('images').replaceChildren(...names.map(name => {
+    const li = document.createElement('li');
+    const label = document.createElement('span');
+    label.textContent = name;
+    const remove = document.createElement('button');
+    remove.className = 'quiet small';
+    remove.textContent = 'Remove';
+    remove.onclick = () => job(async () => {
+      await watch.removeImage(repl, name);
+      await showImages();
+      say(`Removed ${name}.`);
+    });
+    li.append(label, remove);
+    return li;
+  }));
+  if (!names.length) {
+    const li = document.createElement('li');
+    li.className = 'meta';
+    li.textContent = 'No pictures.';
+    $('images').append(li);
+  }
+}
+
+// The picture being cropped, and where it sits on the screen
+let picture = null, view = null;
+const screen = $('screen').getContext('2d');
+// The zoom slider runs from showing all of the picture to 4x filling the
+// screen, evenly in steps of scale
+function zoomRange() {
+  const {width: w, height: h} = picture;
+  return [image.fitScale(w, h), 4 * image.fillScale(w, h)];
+}
+const toSlider = s => { const [lo, hi] = zoomRange(); return 1000 * Math.log(s / lo) / Math.log(hi / lo); };
+const fromSlider = v => { const [lo, hi] = zoomRange(); return lo * (hi / lo) ** (v / 1000); };
+
+function drawScreen() {
+  screen.fillStyle = 'black';
+  screen.fillRect(0, 0, image.SIZE, image.SIZE);
+  screen.imageSmoothingQuality = 'high';
+  screen.drawImage(picture, view.x, view.y, picture.width * view.scale, picture.height * view.scale);
+  $('zoom').value = toSlider(view.scale);
+}
+
+function setScale(scale) {
+  view = image.zoom(picture.width, picture.height, view, scale);
+  drawScreen();
+}
+
+async function openPicture(file) {
+  if (!file) return;
+  try {
+    picture = await createImageBitmap(file);
+  } catch {
+    say(`${file.name} is not a picture this browser can read.`, true);
+    return;
+  }
+  const {width: w, height: h} = picture;
+  view = image.centre(w, h, image.fillScale(w, h));
+  $('image-name').value = image.nameFor(file.name);
+  $('crop').hidden = false;
+  $('drop').hidden = true;
+  drawScreen();
+}
+
+function closePicture() {
+  picture?.close();
+  picture = null;
+  $('crop').hidden = true;
+  $('drop').hidden = false;
+  $('picture').value = '';
+}
+
+$('picture').onchange = () => openPicture($('picture').files[0]);
+$('drop').ondragover = e => { e.preventDefault(); $('drop').classList.add('over'); };
+$('drop').ondragleave = () => $('drop').classList.remove('over');
+$('drop').ondrop = e => {
+  e.preventDefault();
+  $('drop').classList.remove('over');
+  openPicture(e.dataTransfer.files[0]);
+};
+$('zoom').oninput = () => setScale(fromSlider(Number($('zoom').value)));
+$('fill').onclick = () => setScale(image.fillScale(picture.width, picture.height));
+$('fit').onclick = () => setScale(image.fitScale(picture.width, picture.height));
+$('cancel-crop').onclick = closePicture;
+$('screen').onwheel = e => {
+  e.preventDefault();
+  const [lo, hi] = zoomRange();
+  setScale(Math.min(hi, Math.max(lo, view.scale * Math.exp(-e.deltaY / 500))));
+};
+$('screen').onpointerdown = e => {
+  const canvas = $('screen');
+  canvas.setPointerCapture(e.pointerId);
+  // The canvas may be drawn larger or smaller than its 240 pixels
+  const k = image.SIZE / canvas.getBoundingClientRect().width;
+  let last = [e.clientX, e.clientY];
+  canvas.onpointermove = m => {
+    view = image.place(picture.width, picture.height, view.scale,
+                       view.x + (m.clientX - last[0]) * k, view.y + (m.clientY - last[1]) * k);
+    last = [m.clientX, m.clientY];
+    drawScreen();
+  };
+  canvas.onpointerup = canvas.onpointercancel = () => { canvas.onpointermove = null; };
+};
+$('upload').onsubmit = e => {
+  e.preventDefault();
+  const name = $('image-name').value;
+  const pixels = screen.getImageData(0, 0, image.SIZE, image.SIZE).data;
+  const bytes = image.bmp(image.SIZE, image.SIZE, pixels);
+  const progress = $('upload-progress');
+  $('upload').querySelectorAll('button').forEach(b => b.disabled = true);
+  job(async () => {
+    progress.hidden = false;
+    progress.value = 0;
+    say(`Sending ${name}…`);
+    await watch.addImage(repl, bytes, name, (done, total) => progress.value = done / total);
+    closePicture();
+    await showImages();
+    say(`${name} is in the gallery.`);
+  }).finally(() => {
+    progress.hidden = true;
+    $('upload').querySelectorAll('button').forEach(b => b.disabled = false);
+  });
+};
+
 async function connect() {
   device = await navigator.bluetooth.requestDevice({
     filters: [{services: [NUS]}, {name: 'PineTime'}, {name: 'P8'}, {name: 'mpus'}],
@@ -234,6 +386,7 @@ async function connect() {
     await showClock();
     await showAlarms();
     await showFaces();
+    await showImages();
   });
 }
 

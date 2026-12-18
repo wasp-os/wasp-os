@@ -39,6 +39,10 @@ details { margin-top: 2rem; }
 .rows { list-style: none; padding: 0; margin: 0 0 1rem; }
 .rows li { display: flex; justify-content: space-between; align-items: center;
   padding: .3rem 0; border-bottom: 1px solid #888; }
+.drop { display: block; border: 2px dashed #888; padding: 1.5rem 1rem; text-align: center; }
+.drop.over { border-style: solid; }
+#screen { display: block; width: 240px; max-width: 100%; touch-action: none; cursor: grab;
+  background: black; border-radius: 6px; }
 [hidden] { display: none !important; }
 
 /* The landing page */
