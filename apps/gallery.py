@@ -10,7 +10,7 @@ An application that shows images stored in the filesystem.
     :width: 179
 
 The images have to be uploaded in the "gallery" directory.
-The images have to be encoded as BMP RGB565 data in big endian byte order.
+The images have to be encoded as BMP RGB565 data.
 To encode them, you can use GIMP (File → Export, select the BMP format,
 set "R5 G6 B5" in "Advanced Options"), or ImageMagick:
 
