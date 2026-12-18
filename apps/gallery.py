@@ -9,20 +9,22 @@ An application that shows images stored in the filesystem.
 .. figure:: res/screenshots/GalleryApp.png
     :width: 179
 
-The images have to be uploaded in the "gallery" directory.
-The images have to be encoded as BMP RGB565 data.
-To encode them, you can use GIMP (File → Export, select the BMP format,
-set "R5 G6 B5" in "Advanced Options"), or ImageMagick:
+The images live in the "gallery" directory. The easiest way to add one
+is the `companion <https://wasp-os.org/companion/>`_, where you can crop
+it to the screen, or wasptool, which crops it to fill the screen:
+
+.. code-block:: sh
+
+    wasptool gallery add my_image.jpg
+
+The app shows BMP files with RGB565 data, up to 240x240. To make one
+yourself, use GIMP (File → Export, select the BMP format, set
+"R5 G6 B5" in "Advanced Options"), or ImageMagick, and upload it with
+``wasptool push my_image.bmp gallery/my_image``:
 
 .. code-block:: sh
 
     convert -define bmp:subtype=RGB565 my_image.png my_image.bmp
-
-And to upload:
-
-.. code-block:: sh
-
-    wasptool push my_image.bmp gallery/my_image
 """
 
 import wasp
