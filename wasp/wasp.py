@@ -215,6 +215,8 @@ class Manager():
                                  application
         """
         if isinstance(app, str):
+            # Collect first: what the import keeps then packs together
+            gc.collect()
             modname = app[:app.rindex('.')]
             # Use an explicit namespace: since Python 3.13 exec() inside a
             # function works on a snapshot of the locals, so the import
