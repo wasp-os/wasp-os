@@ -58,3 +58,6 @@ details { margin-top: 2rem; }
   .hero h1 { font-size: 2rem; }
   .try img { align-self: center; }
 }
+.news-list { list-style: none; padding: 0; }
+.news-list li { margin: 0 0 1rem; }
+.news h2 { margin-top: 2rem; }
