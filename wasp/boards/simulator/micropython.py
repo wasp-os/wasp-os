@@ -4,6 +4,9 @@
 def const(fn):
     return fn
 
+def kbd_intr(char):
+    pass
+
 def native(fn):
     return fn
 

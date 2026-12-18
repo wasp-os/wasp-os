@@ -14,10 +14,14 @@
     wasp.watch is an import of :py:mod:`watch` and is simply provided as a
     shortcut (and to reduce memory by keeping it out of other namespaces).
 """
+import micropython
+
+# Gadgetbridge opens with a Ctrl-C, which must not stop main.py halfway
+micropython.kbd_intr(-1)
+
 import gc
 import json
 import machine
-import micropython
 import steplogger
 import sys
 import time
@@ -666,6 +670,7 @@ class Manager():
             return
 
         self.secondary_init()
+        micropython.kbd_intr(3)
 
         # Reminder: wasptool uses this string to confirm the device has
         # been set running again.
