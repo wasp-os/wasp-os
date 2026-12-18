@@ -150,15 +150,17 @@ class GalleryApp():
             self._invalid_file(filename)
             return
 
-        display.set_window((240 - width) // 2, 0, width, height)
+        # BMP rows are padded to a multiple of 4 bytes
+        stride = (2 * width + 3) & ~3
 
-        file.seek(data_offset)
+        display.set_window((240 - width) // 2, 0, width, height)
 
         # We don't have enough memory to load the entire image at once, so
         # we stream it from flash memory to the display
         buf = display.linebuffer[:2*width]
-        for y in reversed(range(0, height)):
-            if bottom_up: file.seek(data_offset + y * width * 2)
+        for y in range(height):
+            row = height - 1 - y if bottom_up else y
+            file.seek(data_offset + row * stride)
             file.readinto(buf)
             for x in range(0, width):
                 buf[x*2], buf[x*2+1] = buf[x*2+1], buf[x*2]
