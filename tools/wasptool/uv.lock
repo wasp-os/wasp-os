@@ -224,7 +224,7 @@ wheels = [
 
 [[package]]
 name = "wasptool"
-version = "0.1.0a7"
+version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "bleak" },
