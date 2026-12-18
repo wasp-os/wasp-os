@@ -19,7 +19,8 @@ or install it as a command:
 uv tool install wasptool
 ```
 
-`pipx install wasptool` works too.
+`pipx install wasptool` works too. To convert images for the Gallery app
+with `wasptool gallery add`, install `wasptool[images]`, which adds Pillow.
 
 ## Use
 
@@ -38,6 +39,8 @@ wasptool face                       # the watch faces, * marks the one in use
 wasptool face PixelClock            # use another one
 wasptool ota wasp-os-pinetime-*.zip # update the firmware from a file
 wasptool ota reloader-mcuboot-*.zip # install the wasp-os bootloader on a watch running InfiniTime
+wasptool gallery add photo.jpg      # put an image in the Gallery app, cropped to fill the screen
+wasptool gallery                    # the images ("remove NAME" takes one out)
 wasptool push apps/snake.py         # copy a file to the watch
 wasptool pull alarms.txt            # and back
 wasptool eval "print(wasp.watch.battery.voltage_mv())"

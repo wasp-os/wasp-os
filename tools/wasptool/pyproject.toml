@@ -9,6 +9,10 @@ dependencies = [
     "bleak>=3.0",
 ]
 
+[project.optional-dependencies]
+# Converting images for the gallery app
+images = ["pillow"]
+
 [project.urls]
 Homepage = "https://github.com/wasp-os/wasp-os"
 Source = "https://github.com/wasp-os/wasp-os/tree/main/tools/wasptool"
@@ -19,6 +23,7 @@ wasptool = "wasptool.cli:main"
 
 [dependency-groups]
 dev = [
+    "pillow",
     "pytest",
 ]
 

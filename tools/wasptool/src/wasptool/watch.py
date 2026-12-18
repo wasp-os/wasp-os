@@ -224,6 +224,35 @@ async def push(repl, data, remote, progress=None):
         progress(0, 0)
 
 
+GALLERY = 'gallery'
+
+
+async def images(repl):
+    """The names of the images in the gallery app's directory."""
+    return sorted(ast.literal_eval(await repl.exec(
+        f'import os\ntry:\n print(os.listdir({GALLERY!r}))\n'
+        'except OSError:\n print([])')))
+
+
+async def add_image(repl, data, name, progress=None):
+    """Put an image in the gallery, replacing one with the same name."""
+    free = int(await repl.exec(
+        "import os\n_s = os.statvfs('/flash')\nprint(_s[0] * _s[4])\ndel _s"))
+    # Leave room for the logs and settings the system writes
+    if len(data) + 8192 > free:
+        raise NotAvailable(f'not enough room on the watch: the image needs '
+                           f'{len(data) // 1024} KB, {free // 1024} KB is free')
+    # Upload next to gallery/, so the app never lists half an image
+    part = GALLERY + '.part'
+    await push(repl, data, part, progress)
+    await repl.exec(f'import os\ntry:\n os.mkdir({GALLERY!r})\nexcept OSError:\n pass\n'
+                    f'os.rename({part!r}, {GALLERY + "/" + name!r})')
+
+
+async def remove_image(repl, name):
+    await repl.exec(f'import os\nos.remove({GALLERY + "/" + name!r})')
+
+
 async def pull(repl, remote, progress=None):
     """Read a file from the watch, as bytes."""
     size = int(await repl.exec(f'import os\nprint(os.stat({remote!r})[6])'))
