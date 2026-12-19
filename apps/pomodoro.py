@@ -301,8 +301,8 @@ class PomodoroApp():
             else:
                 prefix = ""
             draw.set_font(fonts.sans28)
-            draw.string("{}{:02d}:{:02d}".format(prefix, m, s), 90, 106,
-                        width=60)
+            draw.string("{}{:02d}:{:02d}".format(prefix, m, s), 0, 106,
+                        width=240)
 
     def _alert(self):
         self.state = _RINGING
