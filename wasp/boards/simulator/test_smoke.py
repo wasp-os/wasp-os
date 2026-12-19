@@ -210,6 +210,26 @@ def test_settings_restored(system):
     system.quick_ring[0] = face
 
 
+def test_pomodoro_settings_kept(system):
+    """Pomodoro gets back its queue and vibrations after leaving."""
+    from apps.pomodoro import PomodoroApp
+    saved = system._settings
+    app = PomodoroApp()
+    system.switch(app)
+    app.queue = '5,1'
+    app.nb_vibrat_per_alarm = 3
+    system.switch(system.quick_ring[0])
+
+    app = PomodoroApp()
+    system.switch(app)
+    assert app.queue == '5,1'
+    assert app.nb_vibrat_per_alarm == 3
+    system.switch(system.quick_ring[0])
+
+    os.remove('settings.json')
+    system._settings = saved
+
+
 def test_about_long_values(system, monkeypatch):
     """The About pages fit on the display with the longest values a watch
     reports; the simulated display asserts on a draw past its edge."""
