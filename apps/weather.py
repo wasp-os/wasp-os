@@ -77,7 +77,6 @@ class WeatherApp(object):
         self._loc_changed = True
 
     def tick(self, ticks):
-        wasp.system.keep_awake()
         self._temp_changed = False
         self._hum_changed = False
         self._txt_changed = False
