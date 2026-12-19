@@ -334,6 +334,34 @@ def test_alarm_on_when_set(system):
     system.switch(system.quick_ring[0])
     os.remove('alarms.txt')
 
+def test_alarm_snooze(system):
+    """A snooze waits while the app is open, like the other alarms."""
+    from apps.alarm import AlarmApp
+    app = AlarmApp()
+
+    def armed():
+        return [t for t, action in system._alarms if action == app._alert]
+
+    system.switch(app)
+    app._alert()
+    app.touch((wasp.EventType.TOUCH, 120, 120))
+    assert system.app is not app
+    assert armed() == [app.snooze_time]
+
+    system.switch(app)
+    assert armed() == []
+    system.switch(system.quick_ring[0])
+    assert armed() == [app.snooze_time]
+
+    # Stopping the ringing snooze with the button leaves nothing behind
+    system.cancel_alarm(app.snooze_time, app._alert)
+    app.snooze_time -= 600
+    app._alert()
+    app.press(wasp.EventType.HOME, True)
+    assert armed() == []
+    assert app.snooze_time == 0.0
+    os.remove('alarms.txt')
+
 def test_gadgetbridge_status(system, capsys):
     import json
     from gadgetbridge import GB
