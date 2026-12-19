@@ -12,7 +12,7 @@ This is a classic arcade game called snake.
     Screenshot of the snake game
 
 You have to direct the white snake to the food block (blue dot) by swiping in the desired direction. You must not hit the border or the snake's body itself.
-Every time the snake eats the food, its length increases by 1. (In the current version there is an error that the length of the snake is not increased by 1 when the snake gets the food for the first time. This has to be fixed).
+Every time the snake eats the food, its length increases by 1.
 
 Once the game is over, you can try again by tapping on the screen and then swipe in the direction you want to move. If you want to leave the game, simply wipe in any direction once the game is over.
 
@@ -61,6 +61,7 @@ class SnakeApp():
         """Activate the application."""
         wasp.watch.drawable.fill()
         if self.running:
+            self.snake.show_all()
             self.update()
         else: 
             self.snake.show()
@@ -94,9 +95,11 @@ class SnakeApp():
         self.update()
 
     def food_location(self):
-        x = randint(0,15) * 15
-        y = randint(0,15) * 15
-        self.food = [x,y]
+        # Never under the snake, where moving on would erase it
+        while True:
+            self.food = [randint(0,15) * 15, randint(0,15) * 15]
+            if self.food not in self.snake.body:
+                return
 
     def update(self):
         draw = wasp.watch.drawable
@@ -134,13 +137,18 @@ class Snake():
         self.oldtail = [0,0]
 
     def set_dir(self,x,y):
+        # Turning back onto the neck would end the game at once
+        if len(self.body) > 1 and x == -self.xdir and y == -self.ydir:
+            return
         self.xdir = x
         self.ydir = y
 
     def update(self):     
-        self.oldtail = self.body[0].copy()
         head = self.body[-1].copy()
-        if not self.justate: 
+        if self.justate:
+            self.oldtail = None
+        else:
+            self.oldtail = self.body[0]
             self.body = self.body[1:]
         self.justate = False
         head[0] += self.xdir
@@ -171,5 +179,11 @@ class Snake():
 
     def show(self):
         draw = wasp.watch.drawable
-        draw.fill(x=self.oldtail[0],y=self.oldtail[1],w=15,h=15,bg=0x0000)
+        if self.oldtail:
+            draw.fill(x=self.oldtail[0],y=self.oldtail[1],w=15,h=15,bg=0x0000)
         draw.fill(x=self.body[-1][0]+1,y=self.body[-1][1]+1,w=13,h=13,bg=0xffff)
+
+    def show_all(self):
+        draw = wasp.watch.drawable
+        for part in self.body:
+            draw.fill(x=part[0]+1,y=part[1]+1,w=13,h=13,bg=0xffff)
