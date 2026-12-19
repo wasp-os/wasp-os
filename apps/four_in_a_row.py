@@ -132,7 +132,10 @@ class FourInARowApp():
                         self._place(x, y, _cPLAY)
                     elif _bitmapGet(self.bCOMP, x, y):
                         self._place(x, y, _cCOMP)
-            self._place(self.x, _NROW, _cPLAY)
+            if self.screen == _GAMEOVER:
+                draw.string(self.result, 0, 0, width=_NPIXEL)
+            else:
+                self._place(self.x, _NROW, _cPLAY)
 
         wasp.system.request_event(wasp.EventMask.TOUCH | wasp.EventMask.SWIPE_UPDOWN)
 
@@ -162,6 +165,11 @@ class FourInARowApp():
                 self.bCOMP = _bitmapSet(self.bCOMP, x, y)
             self.low[x] += 1
 
+    def _end(self, result):
+        self.result = result
+        self.screen = _GAMEOVER
+        wasp.watch.drawable.string(result, 0, 0, width=_NPIXEL)
+
     # swipe down to drop, swipe left/right to exit
     def swipe(self, event):
         if event[0] == wasp.EventType.DOWN:
@@ -178,9 +186,11 @@ class FourInARowApp():
                 # play human PLAYer
                 self._drop(self.x, _cPLAY)
                 if _gameOver(self.bPLAY):
-                    wasp.watch.drawable.string('YOU WIN!', 0, 0, width=_NPIXEL)
                     self.nwin[self.level.value] += 1
-                    self.screen = _GAMEOVER
+                    self._end('YOU WIN!')
+                    return
+                if sum(self.low) == _NBOARD:
+                    self._end('DRAW')
                     return
 
                 if sum(self.low) < 3:
@@ -193,8 +203,10 @@ class FourInARowApp():
                 self._drop(x, _cCOMP)
                     
                 if _gameOver(self.bCOMP):
-                    wasp.watch.drawable.string('YOU LOSE!', 0, 0, width=_NPIXEL)
-                    self.screen = _GAMEOVER
+                    self._end('YOU LOSE!')
+                    return
+                if sum(self.low) == _NBOARD:
+                    self._end('DRAW')
                     return
 
                 self._place(self.x, _NROW, _cPLAY)
