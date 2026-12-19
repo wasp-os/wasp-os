@@ -27,9 +27,19 @@ yourself, use GIMP (File → Export, select the BMP format, set
     convert -define bmp:subtype=RGB565 my_image.png my_image.bmp
 """
 
+import micropython
 import wasp
 import icons
 from apps.system.pager import PagerApp
+
+@micropython.viper
+def _swap16(buf, n: int):
+    # The display wants big endian pixels, BMP stores them little endian
+    p = ptr8(buf)
+    for i in range(0, n, 2):
+        t = p[i]
+        p[i] = p[i + 1]
+        p[i + 1] = t
 
 class GalleryApp():
     NAME = 'Gallery'
@@ -167,7 +177,6 @@ class GalleryApp():
             row = height - 1 - y if bottom_up else y
             file.seek(data_offset + row * stride)
             file.readinto(buf)
-            for x in range(0, width):
-                buf[x*2], buf[x*2+1] = buf[x*2+1], buf[x*2]
+            _swap16(buf, 2 * width)
             display.write_data(buf)
 
