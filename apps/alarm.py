@@ -86,6 +86,7 @@ class AlarmApp:
         self.page = _HOME_PAGE
         self.alarms = (bytearray(3), bytearray(3), bytearray(3), bytearray(3))
         self.pending_alarms = array.array('d', [0.0, 0.0, 0.0, 0.0])
+        self.snooze_time = 0.0
 
         self.num_alarms = 0
         try:
@@ -372,7 +373,8 @@ class AlarmApp:
     def _snooze(self):
         now = wasp.watch.rtc.get_localtime()
         alarm = (now[0], now[1], now[2], now[3], now[4] + 10, now[5], 0, 0, 0)
-        wasp.system.set_alarm(time.mktime(alarm), self._alert)
+        # Set by _set_pending_alarms() when the app goes to the background
+        self.snooze_time = time.mktime(alarm)
         wasp.system.navigate(wasp.EventType.HOME)
 
     def _set_pending_alarms(self):
@@ -405,6 +407,11 @@ class AlarmApp:
             else:
                 self.pending_alarms[index] = 0.0
 
+        if self.snooze_time > time.mktime(now[:6] + (0, 0, 0)):
+            wasp.system.set_alarm(self.snooze_time, self._alert)
+        else:
+            self.snooze_time = 0.0
+
     def _deactivate_pending_alarms(self):
         now = wasp.watch.rtc.get_localtime()
         now = time.mktime((now[0], now[1], now[2], now[3], now[4], now[5], 0, 0, 0))
@@ -415,6 +422,8 @@ class AlarmApp:
                 # If this is a one time alarm and in the past disable it
                 if alarm[_ENABLED_IDX] & ~_IS_ACTIVE == 0 and pending_alarm <= now:
                     alarm[_ENABLED_IDX] = 0
+        if self.snooze_time:
+            wasp.system.cancel_alarm(self.snooze_time, self._alert)
 
     @staticmethod
     def _get_repeat_code(days):
