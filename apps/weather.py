@@ -63,22 +63,7 @@ class WeatherApp(object):
 
     def foreground(self):
         """Activate the application."""
-        get_info = wasp.system.weatherinfo.get
-        temp = get_info('temp')
-        hum = get_info('hum')
-        txt = get_info('txt')
-        wind = get_info('wind')
-        loc = get_info('loc')
-        if temp:
-            self._temp = temp
-        if hum:
-            self._hum = hum
-        if txt:
-            self._txt = txt
-        if wind:
-            self._wind = wind
-        if loc:
-            self._loc = loc
+        self._fetch()
         wasp.watch.drawable.fill()
         self.draw()
         wasp.system.request_tick(1000)
@@ -93,44 +78,42 @@ class WeatherApp(object):
 
     def tick(self, ticks):
         wasp.system.keep_awake()
-        get_info = wasp.system.weatherinfo.get
-        temp_now = get_info('temp')
-        hum_now = get_info('hum')
-        txt_now = get_info('txt')
-        wind_now = get_info('wind')
-        loc_now = get_info('loc')
-        if temp_now:
-            if temp_now != self._temp:
-                self._temp = temp_now
-                self._temp_changed = True
-        else:
-            self._temp_changed = False
-        if hum_now:
-            if hum_now != self._hum:
-                self._hum = hum_now
-                self._hum_changed = True
-        else:
-            self._hum_changed = False
-        if txt_now:
-            if txt_now != self._txt:
-                self._txt = txt_now
-                self._txt_changed = True
-        else:
-            self._txt_changed = False
-        if wind_now:
-            if wind_now != self._wind:
-                self._wind = wind_now
-                self._wind_changed = True
-        else:
-            self._wind_changed = False
-        if loc_now:
-            if loc_now != self._loc:
-                self._loc = loc_now
-                self._loc_changed = True
-        else:
-            self._loc_changed = False
+        self._temp_changed = False
+        self._hum_changed = False
+        self._txt_changed = False
+        self._wind_changed = False
+        self._loc_changed = False
+        self._fetch()
         wasp.system.weatherinfo = {}
         self._update()
+
+    def _fetch(self):
+        """Take the values the phone sent; zero is a value too."""
+        get_info = wasp.system.weatherinfo.get
+        temp = get_info('temp')
+        if temp is not None and temp != self._temp:
+            if self._temp == -1:
+                # Clear "No weather data." and draw every field
+                wasp.watch.drawable.fill()
+                self.background()
+            self._temp = temp
+            self._temp_changed = True
+        hum = get_info('hum')
+        if hum is not None and hum != self._hum:
+            self._hum = hum
+            self._hum_changed = True
+        txt = get_info('txt')
+        if txt is not None and txt != self._txt:
+            self._txt = txt
+            self._txt_changed = True
+        wind = get_info('wind')
+        if wind is not None and wind != self._wind:
+            self._wind = wind
+            self._wind_changed = True
+        loc = get_info('loc')
+        if loc is not None and loc != self._loc:
+            self._loc = loc
+            self._loc_changed = True
 
     def draw(self):
         """Redraw the display from scratch."""
@@ -155,7 +138,7 @@ class WeatherApp(object):
             if self._hum_changed:
                 self._draw_label("Humidity: {}%".format(self._hum), 160)
             if self._txt_changed:
-                self._draw_label(self._txt, 12)
+                self._draw_label(self._txt, 12, lines=2)
             if self._wind_changed:
                 self._draw_label("Wind: {}{}".format(wind, wind_units), 120)
             if self._loc_changed:
@@ -165,15 +148,25 @@ class WeatherApp(object):
                 draw.fill()
                 self._draw_label("No weather data.", 120)
 
-    def _draw_label(self, label, pos, size = 24):
+    def _draw_label(self, label, pos, size = 24, lines = 1):
         """Redraw label info"""
-        if label:
-            draw = wasp.watch.drawable
-            draw.reset()
-            if size == 36:
-                draw.set_font(fonts.sans36)
-            
-            draw.string(label, 0, pos, 240)
+        draw = wasp.watch.drawable
+        draw.reset()
+        if size == 36:
+            draw.set_font(fonts.sans36)
+        elif draw.bounding_box(label)[0] > 240:
+            # Long text: smaller, on two lines if allowed, cut if need be
+            draw.set_font(fonts.sans18)
+            if lines == 2:
+                end = draw.wrap(label, 240)[1]
+                draw.string(label[:end].rstrip(), 0, pos, 240)
+                label = label[end:]
+                pos += 18
+            while draw.bounding_box(label)[0] > 240:
+                label = label[:-1]
+        elif lines == 2:
+            draw.fill(0, 0, pos + 24, 240, 12)
+        draw.string(label, 0, pos, 240)
 
     def _update(self):
         self._draw()
