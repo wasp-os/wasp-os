@@ -68,10 +68,10 @@ class PomodoroApp():
 
         # reloading last value
         try:
-            last_val = wasp.system.get("pomodoro")
+            last_val = wasp.system.get_setting('pomodoro')
             self.nb_vibrat_per_alarm = int(last_val[0])
-            self.queue = last_val[1]
-        except:
+            self.queue = str(last_val[1])
+        except Exception:
             self.queue = _PRESETS[0]
             self.nb_vibrat_per_alarm = 10 # number of times to vibrate each time
         return True
@@ -89,6 +89,7 @@ class PomodoroApp():
         if self.state == _RINGING:
             self._start()
         elif self.state == _STOPPED:
+            self._save()
             self.__init__()
 
     def sleep(self):
@@ -209,8 +210,10 @@ class PomodoroApp():
             self.current_alarm = now + max(m * 60 - self.nb_vibrat_per_alarm, 1)
         wasp.system.set_alarm(self.current_alarm, self._alert)
         self._draw()
-        if hasattr(wasp.system, "set") and callable(wasp.system.set):
-            wasp.system.set("pomodoro", [self.nb_vibrat_per_alarm, self.queue])
+        self._save()
+
+    def _save(self):
+        wasp.system.save_settings(pomodoro=[self.nb_vibrat_per_alarm, self.queue])
 
     def _stop(self):
         self.state = _STOPPED
