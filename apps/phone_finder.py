@@ -56,11 +56,12 @@ class PhoneFinderApp():
 
     def __init__(self):
         """Initialize the application."""
-        pass
+        self._ringing = False
 
     def foreground(self):
         """Activate the application."""
         self.ring_btn = widgets.ToggleButton(20, 120, 200, 60, 'Ring')
+        self.ring_btn.state = self._ringing
 
         self._draw()
         wasp.system.request_event(wasp.EventMask.TOUCH)
@@ -78,6 +79,7 @@ class PhoneFinderApp():
     def touch(self, event):
         """Notify the application of a touchscreen touch event."""
         if self.ring_btn.touch(event):
+            self._ringing = self.ring_btn.state
             if self.ring_btn.state:
                 send_cmd('{"t":"findPhone", "n":"true"} ')
             else:
