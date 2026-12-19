@@ -79,7 +79,7 @@ class CalculatorApp():
                 self.output = ""
             elif (button_pressed == "="):
                 try:
-                    self.output = str(eval(self.output.replace('^', '**')))[:12]
+                    self.output = _fit(eval(self.output.replace('^', '**')))
                 except:
                     wasp.watch.vibrator.pulse()
             else:
@@ -132,3 +132,16 @@ class CalculatorApp():
     def _update(self):
         output = self.output if len(self.output) < 12 else self.output[len(self.output)-12:]
         wasp.watch.drawable.string(output, 0, 14, width=200, justify=1)
+
+
+def _fit(value):
+    """Show a result in the 12 characters the display has room for."""
+    text = str(value)
+    if len(text) <= 12 or not isinstance(value, (int, float)):
+        return text[:12]
+    # Fewer digits rather than dropping the end of the number
+    for precision in range(11, 0, -1):
+        text = ('%.' + str(precision) + 'g') % value
+        if len(text) <= 12:
+            break
+    return text
