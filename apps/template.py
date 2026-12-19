@@ -76,9 +76,15 @@ class TemplateApp():
         pass
 
     def press(self, button, state):
-        """Notify the application of a button-press event."""
-        draw = wasp.watch.drawable
-        draw.string('Button', 0, 108, width=240)
+        """Notify the application of a button-press event.
+
+        This is called with state True when the button is pressed and
+        False when it is released. Return True to let the system handle
+        the event too, which returns to the watch face on a press.
+        """
+        if state:
+            draw = wasp.watch.drawable
+            draw.string('Button', 0, 108, width=240)
 
     def swipe(self, event):
         """Notify the application of a touchscreen swipe event."""

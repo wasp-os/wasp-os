@@ -48,10 +48,13 @@ class TestApp():
 
     def press(self, button, state):
         draw = wasp.watch.drawable
-        if self.test == 'Alarm':
-            self._test_alarm()
-        elif self.test == 'Button':
+        if self.test == 'Button':
             draw.string('{}: {}'.format(button, state), 0, 108, width=240)
+        elif not state:
+            # The other tests run once, on the press
+            return
+        elif self.test == 'Alarm':
+            self._test_alarm()
         elif self.test == 'Crash':
             self.crash()
         elif self.test == 'String':
