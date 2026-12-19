@@ -9,20 +9,22 @@ An application that shows images stored in the filesystem.
 .. figure:: res/screenshots/GalleryApp.png
     :width: 179
 
-The images have to be uploaded in the "gallery" directory.
-The images have to be encoded as BMP RGB565 data in big endian byte order.
-To encode them, you can use GIMP (File → Export, select the BMP format,
-set "R5 G6 B5" in "Advanced Options"), or ImageMagick:
+The images live in the "gallery" directory. The easiest way to add one
+is the `companion <https://wasp-os.org/companion/>`_, where you can crop
+it to the screen, or wasptool, which crops it to fill the screen:
+
+.. code-block:: sh
+
+    wasptool gallery add my_image.jpg
+
+The app shows BMP files with RGB565 data, up to 240x240. To make one
+yourself, use GIMP (File → Export, select the BMP format, set
+"R5 G6 B5" in "Advanced Options"), or ImageMagick, and upload it with
+``wasptool push my_image.bmp gallery/my_image``:
 
 .. code-block:: sh
 
     convert -define bmp:subtype=RGB565 my_image.png my_image.bmp
-
-And to upload:
-
-.. code-block:: sh
-
-    wasptool push my_image.bmp gallery/my_image
 """
 
 import wasp
@@ -76,6 +78,8 @@ class GalleryApp():
         self.files = []
 
     def swipe(self, event):
+        if not self.files:
+            return
         if event[0] == wasp.EventType.LEFT:
             increment = 1
         elif event[0] == wasp.EventType.RIGHT:
@@ -102,58 +106,68 @@ class GalleryApp():
             # The file name will only show until the image overwrites it,
             # so let's put it at the bottom so the user has a chance to see it
             draw.string(filename[:(draw.wrap(filename, 240)[1])], 0, 200)
-            file = open("gallery/{}".format(filename), "rb")
-            display = wasp.watch.display
+            try:
+                with open("gallery/{}".format(filename), "rb") as file:
+                    self._draw_bmp(file, filename)
+            except OSError:
+                self._invalid_file(filename)
 
-            # check that we are reading a RGB565 BMP
-            magic = file.read(2)
-            if magic != b'BM': # check BMP magic number
-                self._invalid_file(filename)
-                return
-            file.seek(0x0A)
-            data_offset = int.from_bytes(file.read(4), 'little')
-            file.seek(0x0E)
-            dib_len = int.from_bytes(file.read(4), 'little')
-            if dib_len != 124: # check header V5
-                self._invalid_file(filename)
-                return
-            width = int.from_bytes(file.read(4), 'little')
-            height = int.from_bytes(file.read(4), 'little')
-            # width and height are signed, but only height can actually be negative
-            if height >= 2147483648:
-                height = 4294967296 - height
-                bottom_up = False
-            else: bottom_up = True
-            if width > 240 or height > 240: # check size <= 240x240
-                self._invalid_file(filename)
-                return
-            file.seek(0x1C)
-            bit_count = int.from_bytes(file.read(2), 'little')
-            if bit_count != 16: # check 16 bpp
-                self._invalid_file(filename)
-                return
-            compression = int.from_bytes(file.read(4), 'little')
-            if compression != 3: # check bitmask mode
-                self._invalid_file(filename)
-                return
-            file.seek(0x36)
-            bitmask = file.read(4), file.read(4), file.read(4)
-            if bitmask != (b'\x00\xF8\x00\x00', b'\xE0\x07\x00\x00', b'\x1F\x00\x00\x00'): # check bitmask RGB565
-                self._invalid_file(filename)
-                return
+    def _draw_bmp(self, file, filename):
+        display = wasp.watch.display
 
-            display.set_window((240 - width) // 2, 0, width, height)
+        # check that we are reading a RGB565 BMP
+        magic = file.read(2)
+        if magic != b'BM': # check BMP magic number
+            self._invalid_file(filename)
+            return
+        file.seek(0x0A)
+        data_offset = int.from_bytes(file.read(4), 'little')
+        file.seek(0x0E)
+        dib_len = int.from_bytes(file.read(4), 'little')
+        if dib_len != 124: # check header V5
+            self._invalid_file(filename)
+            return
+        width = int.from_bytes(file.read(4), 'little')
+        height = int.from_bytes(file.read(4), 'little')
+        # width and height are signed, but only height can actually be negative
+        if height >= 2147483648:
+            height = 4294967296 - height
+            bottom_up = False
+        else: bottom_up = True
+        if width > 240 or height > 240: # check size <= 240x240
+            self._invalid_file(filename)
+            return
+        file.seek(0x1C)
+        bit_count = int.from_bytes(file.read(2), 'little')
+        if bit_count != 16: # check 16 bpp
+            self._invalid_file(filename)
+            return
+        compression = int.from_bytes(file.read(4), 'little')
+        if compression != 3: # check bitmask mode
+            self._invalid_file(filename)
+            return
+        file.seek(0x36)
+        bitmask = file.read(4), file.read(4), file.read(4)
+        if bitmask != (b'\x00\xF8\x00\x00', b'\xE0\x07\x00\x00', b'\x1F\x00\x00\x00'): # check bitmask RGB565
+            self._invalid_file(filename)
+            return
 
-            file.seek(data_offset)
+        # BMP rows are padded to a multiple of 4 bytes
+        stride = (2 * width + 3) & ~3
+        if file.seek(0, 2) < data_offset + stride * height: # check truncation
+            self._invalid_file(filename)
+            return
 
-            # We don't have enough memory to load the entire image at once, so
-            # we stream it from flash memory to the display
-            buf = display.linebuffer[:2*width]
-            for y in reversed(range(0, height)):
-                if bottom_up: file.seek(data_offset + y * width * 2)
-                file.readinto(buf)
-                for x in range(0, width):
-                    buf[x*2], buf[x*2+1] = buf[x*2+1], buf[x*2]
-                display.write_data(buf)
+        display.set_window((240 - width) // 2, 0, width, height)
 
-            file.close()
+        # We don't have enough memory to load the entire image at once, so
+        # we stream it from flash memory to the display
+        buf = display.linebuffer[:2*width]
+        for y in range(height):
+            row = height - 1 - y if bottom_up else y
+            file.seek(data_offset + row * stride)
+            file.readinto(buf)
+            for x in range(0, width):
+                buf[x*2], buf[x*2+1] = buf[x*2+1], buf[x*2]
+            display.write_data(buf)
+

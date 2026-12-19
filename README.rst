@@ -61,7 +61,8 @@ installed:
    wasptool console     # a MicroPython prompt on the watch
 
 From Chrome or Edge, the `companion <https://wasp-os.org/companion/>`_
-sets the clock, the alarms and the watch face without installing anything.
+sets the clock, the alarms and the watch face, and puts pictures in the
+Gallery app, without installing anything.
 
 Make your own build
 ~~~~~~~~~~~~~~~~~~~

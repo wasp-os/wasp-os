@@ -132,3 +132,56 @@ export async function setFace(c, label) {
 export function buzz(c) {
   return c.exec('import wasp\nwasp.watch.vibrator.pulse(ms=600)');
 }
+
+// Files move in pieces of this many bytes, as in wasptool: each piece is
+// one exec, and the watch must hold its code in RAM
+const PIECE = 384;
+const BINASCII = 'try:\n import binascii\nexcept ImportError:\n import ubinascii as binascii\n';
+const GALLERY = 'gallery';
+const py = s => JSON.stringify(s);
+
+function base64(bytes) {
+  let s = '';
+  for (const b of bytes) s += String.fromCharCode(b);
+  return btoa(s);
+}
+
+// Write bytes to a file on the watch; progress(done, total) after each piece
+export async function push(c, bytes, remote, progress) {
+  await c.exec(BINASCII + `_f = open(${py(remote)}, 'wb')`);
+  try {
+    for (let i = 0; i < bytes.length; i += PIECE) {
+      await c.exec(`_f.write(binascii.a2b_base64('${base64(bytes.subarray(i, i + PIECE))}'))`);
+      progress?.(Math.min(i + PIECE, bytes.length), bytes.length);
+    }
+  } finally {
+    await c.exec('_f.close()\ndel _f');
+  }
+}
+
+// The images in the gallery app's directory, by name
+export async function images(c) {
+  const names = await c.json(`import os\ntry:\n print(json.dumps(os.listdir(${py(GALLERY)})))\n` +
+                             'except OSError:\n print(\'[]\')');
+  return names.sort();
+}
+
+// Put an image in the gallery, replacing one with the same name
+export async function addImage(c, bytes, name, progress) {
+  const free = Number(await c.exec(
+      "import os\n_s = os.statvfs('/flash')\nprint(_s[0] * _s[4])\ndel _s"));
+  // Leave room for the logs and settings the system writes
+  if (bytes.length + 8192 > free) {
+    throw new Error(`Not enough room on the watch: the image needs ` +
+                    `${Math.ceil(bytes.length / 1024)} KB, ${Math.floor(free / 1024)} KB is free.`);
+  }
+  // Upload next to gallery/, so the app never lists half an image
+  const part = GALLERY + '.part';
+  await push(c, bytes, part, progress);
+  await c.exec(`import os\ntry:\n os.mkdir(${py(GALLERY)})\nexcept OSError:\n pass\n` +
+               `os.rename(${py(part)}, ${py(GALLERY + '/' + name)})`);
+}
+
+export function removeImage(c, name) {
+  return c.exec(`import os\nos.remove(${py(GALLERY + '/' + name)})`);
+}

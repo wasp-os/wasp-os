@@ -13,7 +13,7 @@ import time
 
 from bleak.exc import BleakError
 
-from wasptool import __version__, ble, dafit, dfu, releases, watch
+from wasptool import __version__, ble, dafit, dfu, image, releases, watch
 from wasptool.repl import Repl, ReplError
 
 
@@ -282,6 +282,23 @@ async def cmd_pull(args):
         data = await watch.pull(repl, args.remote, progress_bar(f'{args.remote} -> {local}'))
     with open(local, 'wb') as f:
         f.write(data)
+
+
+async def cmd_gallery(args):
+    if args.action == 'add':
+        data = image.convert(args.image, fit=args.fit)
+        name = args.name or image.name_for(args.image)
+    async with session(args) as repl:
+        if args.action == 'add':
+            await watch.add_image(repl, data, name,
+                                  progress_bar(f'{args.image} -> gallery/{name}'))
+        elif args.action == 'remove':
+            if args.name not in await watch.images(repl):
+                print(f'There is no image {args.name} in the gallery', file=sys.stderr)
+                return 1
+            await watch.remove_image(repl, args.name)
+        names = await watch.images(repl)
+    print('\n'.join(names) if names else 'The gallery is empty.')
 
 
 async def cmd_console(args):
@@ -625,6 +642,23 @@ def parser():
     c.add_argument('-f', '--force', action='store_true',
                    help='overwrite the local file')
 
+    c = command('gallery', cmd_gallery, 'show, add or remove images in the gallery app')
+    gallery = c.add_subparsers(dest='action', metavar='ACTION')
+    c.set_defaults(action='list')
+    gallery.add_parser('list', help='show the images (the default)', parents=[common])
+    a = gallery.add_parser('add', help='add an image, or replace the one with that name',
+                           description='Add an image: cropped to fill the 240x240 '
+                                       'screen, or scaled to fit with --fit. Any '
+                                       'format Pillow reads will do.',
+                           parents=[common])
+    a.add_argument('image')
+    a.add_argument('name', nargs='?', help='default: from the file name')
+    a.add_argument('--fit', action='store_true',
+                   help='show all of it, with black bars, instead of cropping')
+    a = gallery.add_parser('remove', help='remove an image',
+                           description='Remove an image.', parents=[common])
+    a.add_argument('name')
+
     command('console', cmd_console, 'open a MicroPython prompt on the watch')
 
     c = command('reset', cmd_reset, 'reboot the watch')
@@ -680,7 +714,7 @@ def main(argv=None):
         sys.exit(130)
     except (ble.NotFound, ConnectionError, TimeoutError, IOError,
             BleakError, dfu.DfuError, dafit.DafitError, ReplError,
-            watch.NotAvailable,
+            watch.NotAvailable, image.ImageError,
             releases.ReleaseError) as e:
         print(f'wasptool: {e}', file=sys.stderr)
         sys.exit(1)
