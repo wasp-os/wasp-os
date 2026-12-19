@@ -215,6 +215,8 @@ class Manager():
                                  application
         """
         if isinstance(app, str):
+            # Collect first: what the import keeps then packs together
+            gc.collect()
             modname = app[:app.rindex('.')]
             # Use an explicit namespace: since Python 3.13 exec() inside a
             # function works on a snapshot of the locals, so the import
@@ -304,15 +306,20 @@ class Manager():
         # The applications enabled with the Software app
         apps = settings.get('apps')
         if apps is not None:
+            # An uploaded app may be built in since: go by the class name
+            builtin = {label.replace(' ', '') + 'App': module
+                       for module, label in appregistry.software_list}
             names = [type(app).__name__ for app in self.launcher_ring]
-            for app in apps:
-                if app[app.rindex('.') + 1:] not in names:
+            enabled = [app[app.rindex('.') + 1:] for app in apps]
+            for app, name in zip(apps, enabled):
+                if name not in names:
+                    if name in builtin:
+                        app = '{}.{}'.format(builtin[name], name)
                     self.register(app, no_except=True)
-            for module, label in appregistry.software_list:
-                label = label.replace(' ', '')
-                if '{}.{}App'.format(module, label) not in apps:
+            for name in builtin:
+                if name not in enabled:
                     for app in self.launcher_ring:
-                        if type(app).__name__ == label + 'App':
+                        if type(app).__name__ == name:
                             self.launcher_ring.remove(app)
                             break
 

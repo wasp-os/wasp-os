@@ -29,19 +29,7 @@ class SoftwareApp():
     def foreground(self):
         """Activate the application."""
 
-        def factory(label):
-            nonlocal y
-
-            cb = wasp.widgets.Checkbox(0, y, label)
-            y += 40
-            if y > 160:
-                y = 0
-            return cb
-
-        y = 0
-        db = []
-        for app in appregistry.software_list:
-          db.append((app[0], factory(app[1])))
+        apps = list(appregistry.software_list)
 
         # Handle user-loaded applications
         try:
@@ -54,15 +42,22 @@ class SoftwareApp():
                 if name:
                     # Don't add apps that already exist (prioritize frozen apps)
                     load = True
-                    for db_app in db:
-                        if db_app[0][db_app[0].rindex('.') + 1:] == name:
+                    for module, _ in apps:
+                        if module[module.rindex('.') + 1:] == name:
                            load = False
                            break
                     if load:
-                        db.append(('apps.' + name, factory(self._snake_case_to_pascal_case(name))))
+                        apps.append(('apps.' + name,
+                                     self._snake_case_to_pascal_case(name)))
         except OSError:
             # apps does not exist...
             pass
+
+        # Alphabetical, five to a page
+        apps.sort(key=lambda app: app[1].lower())
+        db = []
+        for i, (module, label) in enumerate(apps):
+            db.append((module, wasp.widgets.Checkbox(0, (i % 5) * 40, label)))
 
         # Get the initial state for the checkboxes
         for _, checkbox in db:
@@ -117,7 +112,14 @@ class SoftwareApp():
                 label = checkbox.label.replace(' ', '')
                 if checkbox.state:
                     gc.collect()
-                    wasp.system.register('{}.{}App'.format(module, label))
+                    count = len(wasp.system.launcher_ring)
+                    wasp.system.register('{}.{}App'.format(module, label),
+                                         no_except=True)
+                    if len(wasp.system.launcher_ring) == count:
+                        # It did not load: untick it again
+                        checkbox.state = False
+                        checkbox.update()
+                        wasp.watch.vibrator.pulse()
                 else:
                     for app in wasp.system.launcher_ring:
                         if type(app).__name__.startswith(label):

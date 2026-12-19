@@ -86,3 +86,15 @@ def test_register_an_app_uploaded_to_flash_apps(tmp_path, monkeypatch):
     system = wasp.Manager()
     system.register('apps.uploaded_app.UploadedAppApp')
     assert [app.NAME for app in system.launcher_ring] == ['Uploaded']
+
+def test_register_collects_before_the_import(tmp_path, monkeypatch):
+    # Garbage left before an import splits up the heap it then keeps
+    events = []
+    (tmp_path / 'collected_app.py').write_text(
+        'import events\nevents.append("import")\n'
+        'class CollectedAppApp():\n    NAME = "Collected"\n')
+    monkeypatch.syspath_prepend(str(tmp_path))
+    monkeypatch.setitem(sys.modules, 'events', events)
+    monkeypatch.setattr(wasp.gc, 'collect', lambda: events.append('collect'))
+    wasp.Manager().register('apps.collected_app.CollectedAppApp')
+    assert events[:2] == ['collect', 'import']
