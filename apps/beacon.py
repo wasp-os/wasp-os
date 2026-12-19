@@ -58,6 +58,10 @@ class BeaconApp():
         wasp.system.bar.clock = True
         self._draw()
         wasp.system.request_event(wasp.EventMask.TOUCH)
+        wasp.system.request_tick(1000)
+
+    def tick(self, ticks):
+        wasp.system.bar.update()
 
     def _draw(self):
         draw = wasp.watch.drawable
