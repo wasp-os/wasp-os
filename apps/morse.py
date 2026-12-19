@@ -105,6 +105,8 @@ class MorseApp():
         elif event[0] == wasp.EventType.RIGHT:
             if self.text[-1].endswith(" "):
                 self.text.append("")
+                if len(self.text) > _MAXLINES:
+                    self.text.pop(0)
                 self._draw()
             else:
                 self._add_letter(" ")
