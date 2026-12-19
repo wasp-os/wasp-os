@@ -80,15 +80,16 @@ class LevelApp():
             # Clear the old bubble
             draw.fill(None, self.old_xy[0] - 3 + _X_CENTER, self.old_xy[1] - 3 + _Y_CENTER, 6, 6)
             # draw guide lines
-            draw.line(0, _Y_CENTER, _X_MAX, _Y_CENTER, color = wasp.system.theme('mid'))
-            draw.line(_X_CENTER, 0, _X_CENTER, _Y_MAX, color = wasp.system.theme('mid'))
+            draw.line(0, _Y_CENTER, _X_MAX - 1, _Y_CENTER, color = wasp.system.theme('mid'))
+            draw.line(_X_CENTER, 0, _X_CENTER, _Y_MAX - 1, color = wasp.system.theme('mid'))
             (new_x, new_y, _) = watch.accel.accel_xyz()
             # We clamp and scale the values down a bit to make them fit better,
             # and apply the calibration.
             # The scaling factor is negative because when gravity pulls in one
             # direction we want the bubble to go the other direction.
-            new_x = min(_X_CENTER, max(-_X_CENTER, (new_x-self.calibration[0])//-3))
-            new_y = min(_Y_CENTER, max(-_Y_CENTER, (new_y-self.calibration[1])//-3))
+            # The 6 pixel bubble stays on the screen.
+            new_x = min(_X_CENTER - 3, max(3 - _X_CENTER, (new_x-self.calibration[0])//-3))
+            new_y = min(_Y_CENTER - 3, max(3 - _Y_CENTER, (new_y-self.calibration[1])//-3))
             # Draw the new bubble
             draw.fill(wasp.system.theme('bright'), new_x - 3 + _X_CENTER, new_y - 3 + _Y_CENTER, 6, 6)
             self.old_xy = (new_x, new_y)
