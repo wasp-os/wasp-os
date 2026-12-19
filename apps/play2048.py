@@ -28,7 +28,6 @@ CELL_SIZE = const(50)
 GRID_BACKGROUND = const(0x942F)
 CELL_BACKGROUND = [0x9CB1, 0xEF3B, 0xEF19, 0xF58F, 0xF4AC, 0xF3EB, 0xF2E7, 0xEE6E, 0xEE6C, 0xEE4A, 0xEE27, 0xEE05]
 CELL_FOREGROUND = [0x9CB1, 0x736C, 0x736C, 0xFFBE, 0xFFBE, 0xFFBE, 0xFFBE, 0xFFBE, 0xFFBE, 0xFFBE, 0xFFBE, 0xFFBE]
-CELL_LABEL = ['','2','4','8','16','32','64','128','256','512','1K','2K'] # TODO: Display 1024 and 2048 (text-wrapping)
 
 # 2-bit RLE, generated from res/2048_icon.png, 578 bytes
 icon = (
@@ -99,10 +98,7 @@ class Play2048App():
     def touch(self,event):
         """Notify the application of a touchscreen touch event."""
         if self._state == 0:
-            if not self._confirmation_view:
-                self._confirmation_view = widgets.ConfirmationView()
-            self._confirmation_view.draw('Restart game?')
-            self._state = 1
+            self._ask('Restart game?')
         elif self._state == 1:
             if self._confirmation_view.touch(event):
                 if self._confirmation_view.value:
@@ -126,6 +122,29 @@ class Play2048App():
 
         if moved:
             self._add_tile()
+            if self._stuck():
+                self._ask('Game over. Again?')
+
+    def _ask(self, message):
+        """Show a yes/no question; yes starts a new game."""
+        if not self._confirmation_view:
+            self._confirmation_view = widgets.ConfirmationView()
+        self._confirmation_view.draw(message)
+        self._state = 1
+
+    def _stuck(self):
+        """Check whether the board is full with no two equal neighbours."""
+        board = self._board
+        for y in range(GRID_SIZE):
+            for x in range(GRID_SIZE):
+                cell = board[y][x]
+                if cell == 0:
+                    return False
+                if x + 1 < GRID_SIZE and board[y][x + 1] == cell:
+                    return False
+                if y + 1 < GRID_SIZE and board[y + 1][x] == cell:
+                    return False
+        return True
 
     def _draw(self):
         """Draw the display from scratch."""
@@ -141,9 +160,14 @@ class Play2048App():
         """Update the specified cell of the application display."""
         x = GRID_PADDING + (col * (CELL_SIZE + GRID_PADDING))
         y = GRID_PADDING + (row * (CELL_SIZE + GRID_PADDING))
-        draw.set_color(CELL_FOREGROUND[cell], CELL_BACKGROUND[cell])
-        draw.fill(CELL_BACKGROUND[cell], x, y, CELL_SIZE, CELL_SIZE)
-        draw.string(CELL_LABEL[cell], x, y + 16, CELL_SIZE)
+        # Tiles past 2048 keep its colours
+        c = min(cell, len(CELL_BACKGROUND) - 1)
+        draw.set_color(CELL_FOREGROUND[c], CELL_BACKGROUND[c])
+        draw.fill(CELL_BACKGROUND[c], x, y, CELL_SIZE, CELL_SIZE)
+        if cell:
+            n = 1 << cell
+            label = str(n) if n < 1000 else str(n >> 10) + 'K'
+            draw.string(label, x, y + 16, CELL_SIZE)
 
     def _start_game(self):
         """Start a new game."""
