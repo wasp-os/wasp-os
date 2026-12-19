@@ -112,7 +112,6 @@ class MusicPlayerApp(object):
         self._artist_changed = True
 
     def tick(self, ticks):
-        wasp.system.keep_awake()
         music_state_now = wasp.system.musicstate.get('state')
         music_artist_now = wasp.system.musicinfo.get('artist')
         music_track_now = wasp.system.musicinfo.get('track')
