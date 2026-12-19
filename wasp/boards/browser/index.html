@@ -128,9 +128,10 @@ const watchEl = document.getElementById('watch');
 
 async function load() {
   status.textContent = 'Loading wasp-os…';
-  const names = await (await fetch('files.json')).json();
+  // Check each file with the server: a cached one may be from an older build
+  const names = await (await fetch('files.json', {cache: 'no-cache'})).json();
   const sources = await Promise.all(
-    names.map(name => fetch('wasp/' + name).then(r => r.text())));
+    names.map(name => fetch('wasp/' + name, {cache: 'no-cache'}).then(r => r.text())));
   const files = Object.fromEntries(names.map((name, i) => [name, sources[i]]));
   status.textContent = 'Starting MicroPython…';
   const mp = await loadMicroPython({
