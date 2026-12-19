@@ -152,6 +152,11 @@ not allow the watch to go to sleep when it is running then it should
 arrange to call :py:meth:`~.Manager.keep_awake` from the application's
 :py:meth:`~.TemplateApp.tick` method.
 
+To keep a setting over a restart of the watch, such as a firmware update,
+pass it to :py:meth:`~.Manager.save_settings` as a keyword, for example
+from :py:meth:`~.TemplateApp.background`, and read it back with
+:py:meth:`~.Manager.get_setting`.
+
 Drawing
 ~~~~~~~
 

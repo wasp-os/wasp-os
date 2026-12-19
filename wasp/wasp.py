@@ -286,6 +286,10 @@ class Manager():
             return
         self._settings = settings
 
+    def get_setting(self, name, default=None):
+        """Return a setting kept by save_settings(), or default."""
+        return self._settings.get(name, default)
+
     def _load_settings(self):
         """Restore the settings kept by save_settings()."""
         try:

@@ -198,6 +198,9 @@ def test_settings_restored(system):
     names = [type(app).__name__ for app in system.launcher_ring]
     assert('CalculatorApp' in names)
     assert('AlarmApp' not in names)
+    assert(system.get_setting('units') == 'Imperial')
+    assert(system.get_setting('apps') == ['apps.user.calculator.CalculatorApp'])
+    assert(system.get_setting('missing', 5) == 5)
 
     os.remove('settings.json')
     system._settings = {}
