@@ -212,7 +212,11 @@ class AlarmApp:
     def touch(self, event):
         """Notify the application of a touchscreen touch event."""
         if self.page == _RINGING_PAGE:
-            self._snooze()
+            if event[1] < 35:
+                # The "Stop" strip on the left
+                wasp.system.navigate(wasp.EventType.HOME)
+            else:
+                self._snooze()
         elif self.page > _HOME_PAGE:
             if self.hours_wid.touch(event) or self.min_wid.touch(event):
                 return
