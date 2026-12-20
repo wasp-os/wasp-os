@@ -10,6 +10,8 @@
 // The console is the Nordic UART Service (BLE); no wired UART REPL.
 #define MICROPY_PY_BLE_NUS          (1)
 #define MICROPY_PY_MACHINE_UART     (0)
+// The watch is never a Bluetooth central: one link is all it needs
+#define MICROPY_PY_UBLUEPY_CENTRAL  (0)
 // Gadgetbridge writes without flow control; fills the slack below PNVRAM
 #define MICROPY_HW_NUS_RX_BUFFER_SIZE (1024)
 
