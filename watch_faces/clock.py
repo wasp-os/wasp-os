@@ -12,6 +12,7 @@ Shows a time (as HH:MM) together with a battery meter and the date.
 
 import wasp
 
+import fonts
 import fonts.clock as digits
 
 DIGITS = (
@@ -106,6 +107,7 @@ class ClockApp():
         draw.blit(DIGITS[now[3]  % 10], 1*48, 80, fg=hi)
         draw.blit(DIGITS[now[3] // 10], 0*48, 80, fg=lo)
         draw.set_color(hi)
+        draw.set_font(fonts.sans24)
         draw.string(self._day_string(now), 0, 180, width=240)
 
         # Record the minute that is currently being displayed
