@@ -14,6 +14,8 @@
 #define MICROPY_PY_UBLUEPY_CENTRAL  (0)
 // Gadgetbridge writes without flow control; fills the slack below PNVRAM
 #define MICROPY_HW_NUS_RX_BUFFER_SIZE (1024)
+// The console takes only links encrypted after pairing with a PIN
+#define MICROPY_HW_NUS_SECURE       (1)
 
 #define MICROPY_PY_MACHINE_HW_PWM   (1)
 #define MICROPY_PY_MACHINE_TIMER_NRF (1)

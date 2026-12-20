@@ -401,3 +401,13 @@ def test_gadgetbridge_version(system, capsys):
     assert ver['fw'] == VERSION
     assert ver['hw']
     assert status['t'] == 'status'
+
+def test_pairing_shows_the_pin(system):
+    import pairing
+    system.sleep()
+    pairing._pairing('123456')
+    assert system.sleep_at
+    assert system.app.NAME == 'Pairing'
+    assert system.app.pin == '123456'
+    pairing._paired(0x85, 0)    # Failed: no bonds to store
+    assert system.app is system.quick_ring[0]
