@@ -20,6 +20,9 @@ MICROPY_VFS_LFS2 = 1
 # Pair with LE Secure Connections (P-256 from micro-ecc, about 4 KB)
 MICROPY_BLE_LESC = 1
 
+# wasp-os has its own scheduler: no asyncio (nor the select module it needs)
+MICROPY_PY_ASYNCIO = 0
+
 # The full linker script list: sdram.ld runs after the SoftDevice script
 # to shrink the RAM reserved for it, and heap.ld after the port's memory.ld
 # to start the heap above the PNVRAM (see both files).

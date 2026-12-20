@@ -795,6 +795,11 @@ ask you for it.
 Your watch remembers four phones and computers. When you pair a fifth,
 it forgets the one you paired first.
 
+An iPhone needs no app. Open Bluetooth in the iPhone's settings, tap the
+watch and type in the PIN. Allow it to show notifications when the
+iPhone asks. From then on the watch shows the iPhone's notifications,
+takes its time and controls the music it plays.
+
 main.py
 ~~~~~~~
 

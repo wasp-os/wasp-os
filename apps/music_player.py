@@ -25,6 +25,17 @@ import time
 from micropython import const
 from gadgetbridge import send_cmd
 
+
+def _command(name):
+    """Control the iPhone's player if one is connected, else Gadgetbridge's."""
+    try:
+        import ancs
+        if ancs.music(name):
+            return
+    except ImportError:
+        pass
+    send_cmd('{"t":"music", "n":"%s"} ' % name)
+
 # 2-bit RLE, generated from res/music_icon.png, 358 bytes
 icon = (
     b'\x02'
@@ -143,9 +154,9 @@ class MusicPlayerApp(object):
         Notify the application of a touchscreen swipe event.
         """
         if event[0] == wasp.EventType.UP:
-            send_cmd('{"t":"music", "n":"volumeup"} ')
+            _command('volumeup')
         elif event[0] == wasp.EventType.DOWN:
-            send_cmd('{"t":"music", "n":"volumedown"} ')
+            _command('volumedown')
 
     def touch(self, event):
         if self._pauseplay.touch(event):
@@ -154,16 +165,16 @@ class MusicPlayerApp(object):
                 self._musicstate = 'play'
                 self._pauseplay.gfx = icons.pause
                 self._pauseplay.draw()
-                send_cmd('{"t":"music", "n":"play"} ')
+                _command('play')
             else:
                 self._musicstate = 'pause'
                 self._pauseplay.gfx = icons.play
                 self._pauseplay.draw()
-                send_cmd('{"t":"music", "n":"pause"} ')
+                _command('pause')
         elif self._back.touch(event):
-            send_cmd('{"t":"music", "n":"previous"} ')
+            _command('previous')
         elif self._fwd.touch(event):
-            send_cmd('{"t":"music", "n":"next"} ')
+            _command('next')
 
     def draw(self):
         """Redraw the display from scratch."""

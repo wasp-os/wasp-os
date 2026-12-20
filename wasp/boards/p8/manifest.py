@@ -21,6 +21,7 @@ freeze('../..', manifest_240x240.manifest + manifest_user_apps.manifest +
         'drivers/signal.py',
         'drivers/st7789.py',
         'drivers/vibrator.py',
+        'ancs.py',
         'gadgetbridge.py',
         'pairing.py',
         'ppg.py',
