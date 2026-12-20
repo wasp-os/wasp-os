@@ -44,7 +44,7 @@ clean :
 submodules :
 	git submodule update --init
 	(cd bootloader; git submodule update --init)
-	(cd micropython/ports/nrf; $(MAKE) submodules)
+	(cd micropython/ports/nrf; $(MAKE) MICROPY_BLE_LESC=1 submodules)
 	(cd wasp/modules/bma42x-upy; git submodule update --init)
 
 # Fail early if a submodule is missing
@@ -53,7 +53,7 @@ check-submodules :
 	   { git -C bootloader submodule status; \
 	     git -C wasp/modules/bma42x-upy submodule status; \
 	     git -C micropython submodule status \
-	         lib/CMSIS_6 lib/micropython-lib lib/nrfx lib/tinyusb; \
+	         lib/CMSIS_6 lib/micro-ecc lib/micropython-lib lib/nrfx lib/tinyusb; \
 	   } | grep '^-'; then \
 		echo 'Submodules are missing, run "make submodules" first'; \
 		false; \

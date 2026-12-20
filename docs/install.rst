@@ -783,6 +783,18 @@ wasp-os switches off below 3.4 V rather than run on. A sensor that browns
 out can get stuck in a state that only draining the battery completely
 clears, which left watches dead for days, on the charger or not.
 
+Pairing
+~~~~~~~
+
+Your watch only lets a phone or computer use its Bluetooth console
+after you pair them. The first time your phone or computer connects,
+your watch shows a PIN of six digits. Type it in on your phone or
+computer, and they stay paired from then on. Gadgetbridge and wasptool
+ask you for it.
+
+Your watch remembers four phones and computers. When you pair a fifth,
+it forgets the one you paired first.
+
 main.py
 ~~~~~~~
 

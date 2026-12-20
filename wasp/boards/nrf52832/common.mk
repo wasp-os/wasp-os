@@ -17,6 +17,9 @@ NRF_DEFINES += -DNRF52832_XXAA
 
 MICROPY_VFS_LFS2 = 1
 
+# Pair with LE Secure Connections (P-256 from micro-ecc, about 4 KB)
+MICROPY_BLE_LESC = 1
+
 # The full linker script list: sdram.ld runs after the SoftDevice script
 # to shrink the RAM reserved for it, and heap.ld after the port's memory.ld
 # to start the heap above the PNVRAM (see both files).
