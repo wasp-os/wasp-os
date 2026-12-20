@@ -440,3 +440,54 @@ def test_pairing_link_drops(system, pin):
     import pairing
     pairing._paired(0xff, 0)    # The host went away
     assert not pin and system.app is system.quick_ring[0]
+
+@pytest.fixture
+def iphone(system):
+    import ancs
+    yield ancs
+    system.notifications.clear()
+    system.musicinfo = {}
+    system.musicstate = {}
+
+def test_iphone_sets_the_time(iphone, monkeypatch):
+    times = []
+    monkeypatch.setattr(wasp.watch.rtc, 'set_localtime', times.append)
+    # 'T' Current Time: 2026-12-20 18:30:15, then weekday, fraction, reason
+    iphone._record(84, bytes((0xea, 0x07, 12, 20, 18, 30, 15, 7, 0, 0)))
+    assert times == [(2026, 12, 20, 18, 30, 15)]
+    # Zero means unknown
+    iphone._record(84, bytes(10))
+    assert len(times) == 1
+
+def test_iphone_shows_a_notification(iphone, system, monkeypatch):
+    written = []
+    def write(command):
+        written.append(command)
+        return True
+    monkeypatch.setattr(iphone.ble, 'ancs_write', write, raising=False)
+    uid = b'\x07\x00\x00\x00'
+    iphone._record(78, b'\x00\x00\x01\x01' + uid)   # 'N' added
+    iphone._record(None, None)
+    assert written and written[0][1:5] == uid
+    app, title, body = b'com.bank.app', b'Bank', 'You got €25…'.encode()
+    attrs = b''.join(bytes((i, len(v), 0)) + v
+                     for i, v in ((0, app), (1, title), (3, body)))
+    iphone._record(68, b'\x00' + uid + attrs)        # 'D' the attributes
+    note = system.notifications[7]
+    assert note['src'] == 'app' and note['title'] == 'Bank'
+    assert note['body'] == 'You got €25...'
+    iphone._record(78, b'\x02\x00\x01\x01' + uid)   # 'N' removed
+    assert 7 not in system.notifications
+
+def test_iphone_music(iphone, system):
+    iphone._record(85, b'\x02\x00\x00Prince')            # artist
+    iphone._record(85, b'\x02\x02\x00Purple Rain')       # title
+    iphone._record(85, b'\x00\x01\x001,1.0,12.5')        # playing
+    assert system.musicinfo == {'artist': 'Prince', 'track': 'Purple Rain'}
+    assert system.musicstate['state'] == 'play'
+
+def test_iphone_music_on_a_speaker(iphone, system):
+    # Spotify Connect: the speaker as the artist, both in the title
+    iphone._record(85, b'\x02\x00\x00Listening on Kitchen - Video available')
+    iphone._record(85, b'\x02\x02\x00' + 'Kiss • Prince - Video available'.encode())
+    assert system.musicinfo == {'artist': 'Prince', 'track': 'Kiss'}
