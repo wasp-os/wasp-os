@@ -73,6 +73,15 @@ def test_font_width(draw):
 def test_wrap(draw, input, expected):
     assert draw.wrap(input, 240) == expected
 
+def test_plain_symbols(draw):
+    # Drawn as the ASCII character, not as the question mark
+    assert draw.bounding_box('Café €5') == draw.bounding_box('Cafe E5')
+    assert draw.bounding_box('“Ça” – ok') == draw.bounding_box('"Ca" - ok')
+    assert draw.bounding_box('Ünïcödé') != draw.bounding_box('???????')
+    # The positions are those of the original string
+    text = 'Één twee drie vier vijf zes zeven acht'
+    assert draw.wrap(text, 240) == draw.wrap('Een' + text[3:], 240)
+
 @pytest.mark.parametrize("secs,expected", (
     (0, '00:00:00'),
     (3723, '01:02:03'),
