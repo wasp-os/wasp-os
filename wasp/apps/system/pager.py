@@ -85,10 +85,14 @@ class NotificationApp(PagerApp):
     def __init__(self):
         super().__init__('')
         self.confirmation_view = wasp.widgets.ConfirmationView()
+        # The notification to show next, if not the oldest
+        self.show = None
 
     def foreground(self):
         notes = wasp.system.notifications
-        note = notes.pop(next(iter(notes)))
+        key = self.show if self.show in notes else next(iter(notes))
+        self.show = None
+        note = notes.pop(key)
         title = note['title'] if 'title' in note else 'Untitled'
         body = note['body'] if 'body' in note else ''
         self._msg = '{}\n\n{}'.format(title, body)
