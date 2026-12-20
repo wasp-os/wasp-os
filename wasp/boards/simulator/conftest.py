@@ -43,3 +43,14 @@ def discover_app_constructors():
 def pytest_generate_tests(metafunc):
     if 'constructor' in metafunc.fixturenames:
          metafunc.parametrize('constructor', discover_app_constructors())
+
+@pytest.fixture(autouse=True)
+def fresh_face():
+    """Leave the watch face in front afresh, whatever the test touched."""
+    yield
+    import wasp
+    system = wasp.system
+    if system.app is system.quick_ring[0]:
+        # A test that called foreground() itself left its state under the face
+        system.app = None
+    system.switch(system.quick_ring[0])
