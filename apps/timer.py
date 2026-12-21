@@ -170,4 +170,8 @@ class TimerApp():
     def _alert(self):
         self.state = _RINGING
         wasp.system.wake()
-        wasp.system.switch(self)
+        if wasp.system.app is self:
+            # switch() does nothing for the app already in the foreground
+            self._draw()
+        else:
+            wasp.system.switch(self)
