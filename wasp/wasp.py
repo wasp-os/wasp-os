@@ -127,6 +127,7 @@ class Manager():
         self.launcher_ring = []
         self.notifier = NotificationApp()
         self.notifications = {}
+        self._alert = None
         self.musicstate = {}
         self.musicinfo = {}
         self.weatherinfo = {}
@@ -453,7 +454,26 @@ class Manager():
                 self.sleep()
 
     def notify(self, id, msg):
+        """Keep a notification, and show it at the next tick."""
         self.notifications[id] = msg
+        # Called from Bluetooth: the main loop switches app, not this
+        self._alert = id
+
+    def _show(self, id):
+        """Show a new notification over the watch face, awake or asleep.
+
+        Not over another app, nor when the watch is silent: the watch
+        face shows how many there are later.
+        """
+        if id not in self.notifications or self.notify_level <= 1 or \
+                self.app is not self.quick_ring[0]:
+            return
+        asleep = not self.sleep_at
+        self.notifier.show = id
+        self.switch(self.notifier)
+        if asleep:
+            self.wake()
+        self.keep_awake()
 
     def unnotify(self, id):
         if id in self.notifications:
@@ -629,6 +649,10 @@ class Manager():
         update = rtc.update()
         if update and _power_off and rtc.uptime >= self._battery_at:
             self._check_battery()
+
+        if self._alert is not None:
+            alert, self._alert = self._alert, None
+            self._show(alert)
 
         alarms = self._alarms
         if update and alarms:

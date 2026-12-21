@@ -120,10 +120,15 @@ class Clock:
         return True
 
 class NotificationBar:
-    """Show BT status and if there are pending notifications."""
+    """Show BT status and if there are pending notifications.
+
+    With count, also how many: the status bar asks for that when it does
+    not show the clock, as on the watch faces.
+    """
     def __init__(self, x=0, y=0):
         self._pos = (x, y)
         self._state = 0
+        self.count = False
 
     def draw(self):
         """Draw the notification widget from scratch."""
@@ -151,17 +156,30 @@ class NotificationBar:
             new_state |= 1
             dx += 22
 
-        if wasp.system.notifications:
+        notes = len(wasp.system.notifications)
+        if notes:
             if self._state & 2 == 0 or self._state & 1 != new_state & 1:
                 draw.blit(icons.notification, x + dx, y,
                             fg=wasp.system.theme('notify-icon'))
             new_state |= 2
             dx += 30
+        width = 52
+        if self.count:
+            # Up to where the status bar's clock would be
+            width = 100
+            new_state |= 4 | min(notes, 99) << 3
 
         if self._state == new_state:
             return False
 
-        draw.fill(0, x + dx, y, 52 - dx, 32)
+        if self.count and notes:
+            text = str(min(notes, 99))
+            draw.set_font(fonts.sans28)
+            draw.set_color(wasp.system.theme('notify-icon'))
+            draw.string(text, x + dx + 2, y + 2)
+            dx += 2 + draw.bounding_box(text)[0]
+            draw.reset()
+        draw.fill(0, x + dx, y, width - dx, 32)
         self._state = new_state
         return True
 
@@ -186,6 +204,7 @@ class StatusBar:
 
     def draw(self):
         """Redraw the status bar from scratch."""
+        self._notif.count = not self._clock.enabled
         self._clock.draw()
         self._meter.draw()
         self._notif.draw()

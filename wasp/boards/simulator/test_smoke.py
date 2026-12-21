@@ -401,3 +401,60 @@ def test_gadgetbridge_version(system, capsys):
     assert ver['fw'] == VERSION
     assert ver['hw']
     assert status['t'] == 'status'
+
+def _note(system, title='Hello'):
+    system.notify(len(system.notifications) + 1000,
+                  {'src': 'test', 'title': title, 'body': 'A message'})
+
+@pytest.fixture
+def notifying(system):
+    level = system.notify_level
+    system.notify_level = 2
+    system.notifications = {}
+    yield system
+    system.notify_level = level
+    system.notifications = {}
+    system.wake()
+
+def test_notification_shows_over_the_watch_face(notifying):
+    system = notifying
+    _note(system, 'Over the face')
+    system.step()
+    assert system.app is system.notifier
+    assert 'Over the face' in system.notifier._msg
+
+def test_notification_wakes_the_watch(notifying):
+    system = notifying
+    system.sleep()
+    _note(system, 'Wake up')
+    system.step()
+    assert system.sleep_at
+    assert system.app is system.notifier
+    assert 'Wake up' in system.notifier._msg
+
+def test_notification_waits_behind_an_app(notifying):
+    system = notifying
+    system.switch(system.apps['Stopclock'])
+    _note(system)
+    system.step()
+    assert system.app is system.apps['Stopclock']
+    assert len(system.notifications) == 1
+
+def test_notification_silent(notifying):
+    system = notifying
+    system.notify_level = 1
+    _note(system)
+    system.step()
+    assert system.app is system.quick_ring[0]
+
+def test_notification_count_on_the_watch_face(notifying):
+    system = notifying
+    system.switch(system.apps['Stopclock'])
+    for i in range(3):
+        _note(system)
+    system.step()
+    system.switch(system.quick_ring[0])
+    system.step()
+    bar = system.bar._notif
+    assert bar.count
+    assert bar._state >> 3 == 3
