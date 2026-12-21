@@ -70,6 +70,16 @@ def _fill(mv, color: int, count: int, offset: int):
     for x in range(offset, offset+count):
         p[x] = color
 
+# Accented letters and typographic symbols the fonts lack, and the ASCII
+# character drawn instead of a question mark. One for one, so that wrap()
+# gives the same positions as in the original string.
+_FROM = 'àáâãäåèéêëìíîïòóôõöùúûüýÿñçøÀÁÂÃÄÅÈÉÊËÌÍÎÏÒÓÔÕÖÙÚÛÜÝÑÇØ•·‘’‚“”„–—\xa0€'
+_TO = 'aaaaaaeeeeiiiiooooouuuuyyncoAAAAAAEEEEIIIIOOOOOUUUUYNCO--\'\'\'"""-- E'
+
+def _plain(ch):
+    i = _FROM.find(ch)
+    return _TO[i] if i >= 0 else ch
+
 def _bounding_box(s, font):
     if not s:
         return (0, font.height())
@@ -77,6 +87,8 @@ def _bounding_box(s, font):
     get_ch = font.get_ch
     w = len(s)
     for ch in s:
+        if ord(ch) > 126:
+            ch = _plain(ch)
         (_, h, wc) = get_ch(ch)
         w += wc
 
@@ -331,6 +343,8 @@ class Draw565(object):
             x += leftpad
 
         for ch in s:
+            if ord(ch) > 126:
+                ch = _plain(ch)
             glyph = font.get_ch(ch)
             _draw_glyph(display, glyph, x, y, bgfg)
             x += glyph[2] + 1
@@ -379,7 +393,7 @@ class Draw565(object):
                     end = i
                     break
                 ch = s[i]
-                (_, h, w) = font.get_ch(ch)
+                (_, h, w) = font.get_ch(_plain(ch) if ord(ch) > 126 else ch)
                 l += w + 1
                 if l > width:
                     if end <= start:
