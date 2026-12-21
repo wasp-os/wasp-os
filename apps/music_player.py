@@ -10,6 +10,9 @@
 
         Screenshot of the Music Player application
 
+While music plays, or paused in the last five minutes, waking the watch
+shows this app rather than the watch face. The status bar keeps the time.
+
 Music Player Controller:
 
 * Touch: play/pause
@@ -55,6 +58,8 @@ icon = (
 )
 
 DISPLAY_WIDTH = const(240)
+_TOP = const(40)  # The artist goes below the status bar
+_BTN = const(92)  # The top of the play/pause button
 ICON_SIZE = const(72)
 CENTER_AT = const((DISPLAY_WIDTH - ICON_SIZE) // 2)
 
@@ -64,9 +69,9 @@ class MusicPlayerApp(object):
     ICON = icon
 
     def __init__(self):
-        self._pauseplay = wasp.widgets.GfxButton(CENTER_AT, CENTER_AT, icons.play)
-        self._back = wasp.widgets.GfxButton(0, 120-12, icons.back)
-        self._fwd = wasp.widgets.GfxButton(240-48, 120-12, icons.fwd)
+        self._pauseplay = wasp.widgets.GfxButton(CENTER_AT, _BTN, icons.play)
+        self._back = wasp.widgets.GfxButton(0, _BTN + 24, icons.back)
+        self._fwd = wasp.widgets.GfxButton(240-48, _BTN + 24, icons.fwd)
         self._play_state = False
         self._musicstate = 'pause'
         self._artist = ''
@@ -77,12 +82,13 @@ class MusicPlayerApp(object):
 
     def _fill_space(self, key):
         if key == 'top':
+            # Below the status bar
             wasp.watch.drawable.fill(
-                x=0, y=0, w=DISPLAY_WIDTH, h=CENTER_AT)
+                x=0, y=_TOP, w=DISPLAY_WIDTH, h=_BTN - _TOP)
         elif key == 'down':
-            wasp.watch.drawable.fill(x=0, y=CENTER_AT + ICON_SIZE,
+            wasp.watch.drawable.fill(x=0, y=_BTN + ICON_SIZE,
                                      w=DISPLAY_WIDTH,
-                            h=DISPLAY_WIDTH - (CENTER_AT + ICON_SIZE))
+                            h=DISPLAY_WIDTH - (_BTN + ICON_SIZE))
 
     def foreground(self):
         """Activate the application."""
@@ -99,7 +105,11 @@ class MusicPlayerApp(object):
             self._artist = artist
         if track:
             self._track = track
+        # Right away, not a tick later: this app opens on waking the watch
+        self._pauseplay.gfx = icons.pause if self._play_state else icons.play
         wasp.watch.drawable.fill()
+        wasp.system.bar.clock = True
+        wasp.system.bar.draw()
         self.draw()
         wasp.system.request_tick(1000)
         wasp.system.request_event(wasp.EventMask.SWIPE_UPDOWN |
@@ -112,7 +122,7 @@ class MusicPlayerApp(object):
         self._artist_changed = True
 
     def tick(self, ticks):
-        wasp.system.keep_awake()
+        wasp.system.bar.update()
         music_state_now = wasp.system.musicstate.get('state')
         music_artist_now = wasp.system.musicinfo.get('artist')
         music_track_now = wasp.system.musicinfo.get('track')
@@ -174,20 +184,25 @@ class MusicPlayerApp(object):
         if self._state_changed:
             self._pauseplay.draw()
         if self._track_changed:
-            self._draw_label(self._track, 24 + 144, 'down')
+            self._draw_label(self._track, _BTN + ICON_SIZE + 12, 'down', 2)
         if self._artist_changed:
-            self._draw_label(self._artist, 12, 'top')
+            self._draw_label(self._artist, _TOP, 'top', 2)
         self._back.draw()
         self._fwd.draw()
 
-    def _draw_label(self, label, pos, space):
+    def _draw_label(self, label, pos, space, lines=3):
         """Redraw label info"""
         if label:
             draw = wasp.watch.drawable
+            draw.reset()
             chunks = draw.wrap(label, 240)
             self._fill_space(space)
-            # Three lines fit above and below the buttons
-            for i in range(min(len(chunks)-1, 3)):
+            # Two lines fit between the status bar and the buttons, and
+            # below them; the artist sits in the middle of its space
+            n = min(len(chunks)-1, lines)
+            if space == 'top':
+                pos = (_TOP + _BTN - 24 * n) // 2
+            for i in range(n):
                 sub = label[chunks[i]:chunks[i+1]].rstrip()
                 draw.string(sub, 0, pos + 24 * i, 240)
 

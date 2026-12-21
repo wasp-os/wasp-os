@@ -129,6 +129,8 @@ class Manager():
         self.notifications = {}
         self.musicstate = {}
         self.musicinfo = {}
+        # Whether music plays, and since when (uptime) it plays or paused
+        self._music = (False, None)
         self.weatherinfo = {}
         self.units = "Metric"
 
@@ -461,6 +463,25 @@ class Manager():
 
     def toggle_music(self, state):
         self.musicstate = state
+        if 'state' in state:
+            self.music_playing(state['state'] == 'play')
+
+    def music_playing(self, playing=None):
+        """Tell the system whether music plays; without an argument, whether
+        it plays or paused less than five minutes ago, when waking the watch
+        opens the Music app."""
+        if playing is not None:
+            if playing != self._music[0] or self._music[1] is None:
+                self._music = (playing, watch.rtc.uptime)
+            return playing
+        playing, since = self._music
+        return playing or (since is not None and watch.rtc.uptime - since < 300)
+
+    def _music_app(self):
+        for app in self.quick_ring + self.launcher_ring:
+            if type(app).__name__ == 'MusicPlayerApp':
+                return app
+        return None
 
     def set_music_info(self, info):
         self.musicinfo = info
@@ -528,8 +549,14 @@ class Manager():
 
     def wake(self):
         """Return to a running state.
+
+        While music plays, the Music app rather than the watch face.
         """
         if not self.sleep_at:
+            if self.app is self.quick_ring[0] and self.music_playing():
+                app = self._music_app()
+                if app:
+                    self.switch(app)
             watch.display.poweron()
             if watch.display.lost_setup():
                 # Seen on the P8: a blank screen behind a lit backlight

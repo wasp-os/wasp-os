@@ -401,3 +401,50 @@ def test_gadgetbridge_version(system, capsys):
     assert ver['fw'] == VERSION
     assert ver['hw']
     assert status['t'] == 'status'
+
+@pytest.fixture
+def music(system):
+    # Not in the default wasp.toml
+    from apps.music_player import MusicPlayerApp
+    app = MusicPlayerApp()
+    system.launcher_ring.append(app)
+    yield system
+    system._music = (False, None)
+    system.wake()
+    system.launcher_ring.remove(app)
+
+def test_wake_opens_music_while_playing(music):
+    system = music
+    system.music_playing(True)
+    system.sleep()
+    system.wake()
+    assert type(system.app).__name__ == 'MusicPlayerApp'
+    # The time stays in view
+    assert system.bar.clock
+
+def test_wake_opens_music_shortly_after_pause(music):
+    system = music
+    system._music = (False, wasp.watch.rtc.uptime - 60)
+    system.sleep()
+    system.wake()
+    assert type(system.app).__name__ == 'MusicPlayerApp'
+
+def test_wake_shows_the_face_long_after_pause(music):
+    system = music
+    system._music = (False, wasp.watch.rtc.uptime - 600)
+    system.sleep()
+    system.wake()
+    assert system.app is system.quick_ring[0]
+
+def test_wake_shows_the_face_without_music(music):
+    system = music
+    system.sleep()
+    system.wake()
+    assert system.app is system.quick_ring[0]
+
+def test_gadgetbridge_music_state(music):
+    system = music
+    system.toggle_music({'t': 'musicstate', 'state': 'play'})
+    assert system.music_playing()
+    system.toggle_music({'t': 'musicstate', 'state': 'pause'})
+    assert system._music[0] is False
