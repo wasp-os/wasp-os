@@ -20,6 +20,7 @@ class SportsApp():
 
     def __init__(self):
         self._timer = wasp.widgets.Stopwatch(120-36)
+        self._shown = None
         self._reset()
 
     def foreground(self):
@@ -71,6 +72,7 @@ class SportsApp():
 
         wasp.system.bar.draw()
         self._timer.draw()
+        self._shown = None
 
     def _update(self):
         wasp.system.bar.update()
@@ -78,13 +80,14 @@ class SportsApp():
 
         if self._timer.started:
             steps = wasp.watch.accel.steps
-            redraw = bool(steps - self._last_steps)
+            # The step counter starts again from zero at midnight
+            if steps < self._last_steps:
+                self._last_steps = 0
             self._steps += steps - self._last_steps
             self._last_steps = steps
-        else:
-            redraw = True
 
-        if redraw:
+        if self._shown != self._steps:
+            self._shown = self._steps
             draw = wasp.watch.drawable
             draw.set_font(fonts.sans36)
             draw.set_color(draw.lighten(wasp.system.theme('spot1'), wasp.system.theme('contrast')))
