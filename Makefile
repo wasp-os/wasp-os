@@ -45,7 +45,7 @@ clean :
 submodules :
 	git submodule update --init
 	(cd bootloader; git submodule update --init)
-	(cd micropython/ports/nrf; $(MAKE) submodules)
+	(cd micropython/ports/nrf; $(MAKE) MICROPY_BLE_LESC=1 submodules)
 	(cd reloader; git submodule update --init)
 	(cd wasp/modules/bma42x-upy; git submodule update --init)
 
@@ -57,7 +57,7 @@ check-submodules :
 	     git -C reloader submodule status; \
 	     git -C wasp/modules/bma42x-upy submodule status; \
 	     git -C micropython submodule status \
-	         lib/CMSIS_6 lib/micropython-lib lib/nrfx lib/tinyusb; \
+	         lib/CMSIS_6 lib/micro-ecc lib/micropython-lib lib/nrfx lib/tinyusb; \
 	   } | grep '^-'; then \
 		echo 'Submodules are missing, run "make submodules" first'; \
 		false; \
@@ -87,7 +87,7 @@ reloader: check-submodules bootloader build-$(BOARD_SAFE)
 	done
 	$(PYTHON) tools/tagpkg.py $(BOARD) $(VERSION) build-$(BOARD)/reloader*.zip
 
-wasp/boards/$(BOARD_SAFE)/watch.py : wasp/boards/$(BOARD_SAFE)/watch.py.in wasp/boards/nrf52832/bluetooth.py
+wasp/boards/$(BOARD_SAFE)/watch.py : wasp/boards/$(BOARD_SAFE)/watch.py.in wasp/boards/nrf52832/bluetooth.py wasp/boards/nrf52832/romfs.py
 	(cd wasp; ../tools/preprocess.py boards/$(BOARD)/watch.py.in > boards/$(BOARD)/watch.py) \
 		|| ($(RM) wasp/boards/$(BOARD)/watch.py; false)
 
@@ -102,22 +102,47 @@ micropython: check-submodules build-$(BOARD_SAFE) wasp/boards/manifest_user_apps
 		FROZEN_MANIFEST=$(CURDIR)/wasp/boards/$(BOARD)/manifest.py \
 		USER_C_MODULES=$(CURDIR)/wasp/modules \
 		CFLAGS_EXTRA="$(LIBC_FLAGS) $(HARDENING_OFF) $(CFLAGS_EXTRA)"
-	$(RM) build-$(BOARD)/wasp-os-*.zip build-$(BOARD)/micropython.zip
+	$(RM) build-$(BOARD)/wasp-os-*.zip build-$(BOARD)/wasp-os-apps-*.json build-$(BOARD)/micropython.zip
+	$(MAKE) romfs
 	$(PYTHON) -m nordicsemi dfu genpkg \
 		--dev-type 0x0052 \
-		--application micropython/ports/nrf/build-$(BOARD)-s132/firmware.hex \
+		--application build-$(BOARD)/firmware-romfs.hex \
 		build-$(BOARD)/wasp-os-$(PKG).zip
 	$(PYTHON) tools/tagpkg.py $(BOARD) $(VERSION) build-$(BOARD)/wasp-os-$(PKG).zip
 
-# The apps and watch faces wasp.toml selects. They are copied into
-# wasp/apps/user to be frozen, so an edited one must be copied again.
+# The ROMFS image with the wasp.toml apps, at the address and of the size
+# the linker script gives it. wasptool romfs writes it on its own; the
+# firmware package carries it too, so that an update installs both. And
+# the catalogue of all apps and watch faces, from which wasptool apps and
+# the companion site build an image of the apps a user picks.
+ROMFS_ELF = micropython/ports/nrf/build-$(BOARD)-s132/firmware.elf
+ROMFS_SYM = $$(arm-none-eabi-nm $(ROMFS_ELF) | sed -n 's/ A _micropy_hw_romfs_part0_$(1)$$//p')
+romfs: build-$(BOARD_SAFE) wasp/boards/manifest_user_apps.py wasp/version.py micropython/mpy-cross/build/mpy-cross
+	$(PYTHON) tools/mkromfs.py image \
+		--mpy-cross micropython/mpy-cross/build/mpy-cross \
+		--version "$(VERSION)" --builtin clock \
+		--start 0x$(call ROMFS_SYM,start) --size 0x$(call ROMFS_SYM,size) \
+		--firmware micropython/ports/nrf/build-$(BOARD)-s132/firmware.hex \
+		--hex build-$(BOARD)/firmware-romfs.hex -o build-$(BOARD)/romfs.img \
+		--registry wasp/apps/user/apps.json \
+		$(USER_APP_SOURCES)
+	$(PYTHON) tools/mkromfs.py catalog \
+		--mpy-cross micropython/mpy-cross/build/mpy-cross \
+		--version "$(VERSION)" --builtin clock --size 0x$(call ROMFS_SYM,size) \
+		-o build-$(BOARD)/wasp-os-apps-$(VERSION).json \
+		$(filter-out apps/template.py,$(wildcard apps/*.py watch_faces/*.py))
+
+# The apps and watch faces wasp.toml selects, for the firmware and its ROMFS
+# image. All apps are copied into wasp/apps/user for the simulator, so an
+# edited one must be copied again.
 USER_APP_SOURCES = $(shell sed -n "s/^file *= *['\"]\([^'\"]*\)['\"].*/\1/p" wasp.toml)
 
-wasp/boards/manifest_user_apps.py: wasp.toml $(USER_APP_SOURCES)
+wasp/boards/manifest_user_apps.py: wasp.toml tools/configure_wasp_apps.py $(wildcard apps/*.py watch_faces/*.py)
 	$(RM) -r \
 		wasp/apps/user \
 		wasp/boards/manifest_user_apps.py \
-		wasp/appregistry.py
+		wasp/appregistry.py \
+		wasp/boards/simulator/appregistry.py
 	mkdir -p wasp/apps/user
 	$(PYTHON) tools/configure_wasp_apps.py wasp.toml
 
@@ -181,7 +206,7 @@ check: wasp/boards/manifest_user_apps.py wasp/version.py
 	$(PYTEST) -v -W ignore $(PYTEST_RESTRICT) wasp/boards/simulator
 
 
-.PHONY: bootloader reloader docs micropython check-submodules browser
+.PHONY: bootloader reloader docs micropython romfs check-submodules browser
 
 dist: DIST=../wasp-os-$(VERSION)
 dist: pinetime p8

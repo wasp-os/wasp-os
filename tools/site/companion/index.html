@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>wasp-os companion</title>
-<meta name="description" content="Set the clock, alarms and watch face of a watch that runs wasp-os, and put pictures on it, from the browser.">
+<meta name="description" content="Set the clock, alarms and watch face of a watch that runs wasp-os, pick its apps, put pictures on it, and change an app's code and try it in the simulator, from the browser.">
 <link rel="stylesheet" href="../style.css">
 </head>
 <body>
@@ -60,6 +60,28 @@ switched on.</p>
 <p><select id="face" aria-label="Watch face"></select></p>
 </section>
 
+<section class="step" id="apps" hidden>
+<h2>Apps</h2>
+<p>Pick the watch face and the apps to keep on the watch. They are
+written to the watch's own flash, then it restarts. Clock is built into
+the firmware: it takes no room, and the watch goes back to it if the
+face picked cannot load.</p>
+<p id="catalog-missing" class="meta" hidden>This firmware has no published
+list of apps. For a build of your own, load
+<code>build-&lt;board&gt;/wasp-os-apps-&lt;version&gt;.json</code>:
+<input type="file" id="catalog-file" accept=".json"></p>
+<form id="apps-form" hidden>
+<h3>Watch face</h3>
+<ul id="face-picks" class="picks"></ul>
+<h3>Apps</h3>
+<ul id="app-picks" class="picks"></ul>
+<p><meter id="apps-room" min="0" max="1"></meter>
+<span id="apps-size" class="meta"></span></p>
+<div class="bar"><button id="apps-write">Put them on the watch</button></div>
+<progress id="apps-progress" hidden></progress>
+</form>
+</section>
+
 <section class="step" id="gallery">
 <h2>Gallery</h2>
 <p class="meta">Pictures for the Gallery app; enable it in the Software app
@@ -110,6 +132,7 @@ the same way; pairing is planned.</li>
 import {NUS, Console} from '../lib/console.js';
 import * as watch from './companion.js';
 import * as image from './image.js';
+import * as apps from './apps.js';
 
 const $ = id => document.getElementById(id);
 let device = null, repl = null;
@@ -366,6 +389,125 @@ $('upload').onsubmit = e => {
   });
 };
 
+// The apps: the catalogue of this firmware, and what is on the watch
+let catalog = null, installed = null, restarting = false;
+
+async function showApps(version) {
+  installed = await watch.installedApps(repl);
+  // No ROMFS (an older firmware): nothing to pick
+  $('apps').hidden = installed === null;
+  if (installed === null) return;
+  try {
+    catalog = await apps.published(version);
+  } catch {
+    catalog = null;
+  }
+  renderApps();
+  devCatalog();
+}
+
+function picked() {
+  const get = list => [...list.querySelectorAll('input:checked')].map(i => i.value);
+  return {apps: get($('app-picks')), face: get($('face-picks'))[0]};
+}
+
+function renderApps() {
+  $('catalog-missing').hidden = !!catalog;
+  $('apps-form').hidden = !catalog;
+  if (!catalog) return;
+  const face = installed.watchfaces[0] || 'clock';
+  const on = new Set([...installed.apps, face]);
+  const item = a => {
+    const li = document.createElement('li');
+    const label = document.createElement('label');
+    const box = document.createElement('input');
+    // One watch face, any number of apps
+    box.type = a.kind === 'face' ? 'radio' : 'checkbox';
+    box.name = a.kind;
+    box.value = a.module;
+    box.checked = on.has(a.module);
+    box.onchange = updateRoom;
+    const size = document.createElement('span');
+    size.className = 'meta';
+    size.dataset.size = a.builtin ? ' built in' : ` ${(a.size / 1024).toFixed(1)} KB`;
+    size.textContent = size.dataset.size;
+    label.append(box, ' ' + a.label, size);
+    li.append(label);
+    return li;
+  };
+  $('face-picks').replaceChildren(...catalog.apps.filter(a => a.kind === 'face').map(item));
+  $('app-picks').replaceChildren(...catalog.apps.filter(a => a.kind === 'app').map(item));
+  updateRoom();
+}
+
+// The image for the boxes ticked, or the reason there is none
+function pickedImage() {
+  const {apps: a, face} = picked();
+  // Keep the quick ring as it is on the watch
+  return apps.build(catalog, a, face, installed.quick_ring);
+}
+
+const kb1 = n => `${(n / 1024).toFixed(1)} KB`;
+
+function updateRoom() {
+  try {
+    const {apps: a, face} = picked();
+    const r = apps.room(catalog, a, face, installed.quick_ring);
+    $('apps-room').value = r.used / catalog.romfs_size;
+    $('apps-size').textContent =
+      `${kb1(r.used)} of ${kb1(catalog.romfs_size)}, ${kb1(r.free)} free`;
+    // Grey out what no longer fits, so it is clear what to leave out first
+    for (const box of $('apps-form').querySelectorAll('input[type=checkbox], input[type=radio]')) {
+      const size = box.parentNode.querySelector('.meta');
+      box.disabled = !r.fits[box.value];
+      size.textContent = size.dataset.size + (box.disabled ? ', does not fit' : '');
+    }
+    $('apps-write').disabled = false;
+  } catch (e) {
+    $('apps-room').value = 1;
+    $('apps-size').textContent = e.message;
+    $('apps-write').disabled = true;
+    for (const box of $('apps-form').querySelectorAll('input')) {
+      box.disabled = false;
+      const size = box.parentNode.querySelector('.meta');
+      if (size) size.textContent = size.dataset.size;
+    }
+  }
+}
+
+$('catalog-file').onchange = async () => {
+  try {
+    const c = JSON.parse(await $('catalog-file').files[0].text());
+    const version = (await watch.info(repl)).version;
+    if (c.version !== version) {
+      throw new Error(`That list is for wasp-os ${c.version}, the watch runs ${version}.`);
+    }
+    catalog = c;
+    renderApps();
+    devCatalog();
+  } catch (e) {
+    say(e.message, true);
+  }
+};
+
+$('apps-form').onsubmit = e => {
+  e.preventDefault();
+  const progress = $('apps-progress');
+  $('apps-write').disabled = true;
+  job(async () => {
+    const bytes = pickedImage();
+    progress.hidden = false;
+    progress.value = 0;
+    say('Writing the apps…');
+    await watch.writeRomfs(repl, bytes, (done, total) => progress.value = done / total);
+    restarting = true;
+    say('The apps are written: the watch is restarting. Connect again in a minute.');
+  }).finally(() => {
+    progress.hidden = true;
+    $('apps-write').disabled = false;
+  });
+};
+
 async function connect() {
   device = await navigator.bluetooth.requestDevice({
     filters: [{services: [NUS]}, {name: 'PineTime'}, {name: 'P8'}, {name: 'mpus'}],
@@ -387,6 +529,7 @@ async function connect() {
     await showAlarms();
     await showFaces();
     await showImages();
+    await showApps((await repl.version()));
   });
 }
 
@@ -396,7 +539,14 @@ function disconnected() {
   $('connect').hidden = false;
   $('disconnect').hidden = true;
   $('watch').hidden = true;
-  say('Disconnected.');
+  installed = null;
+  devState();
+  if (restarting) {
+    say('The apps are written: the watch is restarting. Connect again in a minute.');
+  } else {
+    say('Disconnected.');
+  }
+  restarting = false;
 }
 
 $('unsupported').hidden = !!navigator.bluetooth;

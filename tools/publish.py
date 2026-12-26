@@ -51,6 +51,8 @@ FILES = (
      'Install the wasp-os bootloader on a watch with the factory firmware'),
     ('bootloader-daflasher', 'bootloader-daflasher-{board}-*.zip',
      'Install the wasp-os bootloader with DaFlasher'),
+    ('apps', 'wasp-os-apps-*.json',
+     'All apps and watch faces, compiled: wasptool apps and the companion pick from them'),
     ('bootloader-hex', 'bootloader.hex',
      'The bootloader and SoftDevice, to flash with a debugger (SWD)'),
 )

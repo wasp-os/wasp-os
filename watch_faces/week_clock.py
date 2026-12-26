@@ -10,7 +10,11 @@ Shows a time (as HH:MM) together with a battery meter, the date, and the weekday
     :width: 179
 """
 
-from apps.user.clock import ClockApp, MONTH
+try:
+    from apps.user.clock import ClockApp, MONTH
+except ImportError:
+    # Not frozen: from the ROMFS image (see tools/mkromfs.py)
+    from clock import ClockApp, MONTH
 
 WDAY = 'MonTueWedThuFriSatSun'
 

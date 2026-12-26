@@ -20,26 +20,13 @@ auto_load = true
 [[app]]
 file = 'apps/calculator.py'
 
-[[app]] # If only one watch face is included this app can be removed
-file = 'apps/faces.py'
-auto_load = true
-no_except = true
-
+# Clock is built into the firmware as well, so that the watch always has a
+# watch face: it takes no room in the ROMFS image. The other watch faces can
+# be put on the watch with wasptool apps or the companion site, which also
+# pick the face: the watch holds one, so it needs no Faces app.
 [[watchface]]
 file = 'watch_faces/clock.py'
 
 [[watchface]] # Requires ClockApp to also be installed
 file = 'watch_faces/week_clock.py'
 default = true
-
-[[watchface]]
-file = 'watch_faces/chrono.py'
-
-[[watchface]]
-file = 'watch_faces/pixel_clock.py'
-
-[[watchface]]
-file = 'watch_faces/word_clock.py'
-
-[[watchface]]
-file = 'watch_faces/fibonacci_clock.py'

@@ -5,11 +5,24 @@
         wasp/apps/user/
         wasp/boards/manifest_user_apps.py
         wasp/appregistry.py
+        wasp/apps/user/apps.json
+        wasp/boards/simulator/appregistry.py
+
+    The firmware and its ROMFS image get the apps and watch faces wasp.toml
+    picks. The simulator gets all of them, as the browser simulator does
+    (see all_apps), so that every app can be tried and tested.
 """
 
+import json
 import tomllib
 import os
+import pathlib
 import sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+
+# Apps that refuse to start without a file of their own on /flash
+NEEDS_A_FILE = {'apps/haiku.py'}
 
 
 def _snake_case_to_pascal_case(s):
@@ -31,55 +44,96 @@ def _module(path):
     return 'apps.user.' + path.split('/')[-1].split('.')[0]
 
 
+def registry_data(config):
+    """What the system loads, from the config: the lists of appregistry.py.
+
+    Also the module names of what was picked ('apps', 'watchfaces' and
+    'quick_ring'), for tools that change the selection later.
+    """
+    apps = config.get('app', [])
+    faces = config.get('watchface', [])
+
+    # The first to autoload is the default watch face: the last one marked
+    # default, else the first
+    defaults = [f for f in faces if f.get('default')] or faces[:1]
+    default = defaults[-1] if defaults else None
+    autoload = []
+    if default:
+        autoload.append((_module(default['file']) + '.' + _file_path_to_class_name(default['file']),
+                         True, False, True))
+    # Then the quick ring and auto_load apps, in the order of the config
+    for app in apps:
+        if app.get('quick_ring') or app.get('auto_load'):
+            autoload.append((_module(app['file']) + '.' + _file_path_to_class_name(app['file']),
+                             bool(app.get('quick_ring')), False, bool(app.get('no_except'))))
+    short = lambda entry: entry['file'].split('/')[-1].split('.')[0]  # noqa: E731
+    return {
+        # In the Software app
+        'software': [(_module(a['file']), _file_path_to_display_name(a['file']))
+                     for a in apps if not a.get('quick_ring')],
+        # In the Faces app
+        'faces': [(_module(f['file']), _file_path_to_display_name(f['file'])) for f in faces],
+        'autoload': autoload,
+        'apps': [short(a) for a in apps],
+        'watchfaces': [short(f) for f in faces],
+        'quick_ring': [short(a) for a in apps if a.get('quick_ring')],
+    }
+
+
+# A ROMFS image with its own apps brings their lists: see tools/mkromfs.py
+ROMFS_OVERRIDE = """
+try:
+    import json
+    with open('/rom/apps.json') as _f:
+        _r = json.load(_f)
+    software_list = tuple(tuple(a) for a in _r['software'])
+    faces_list = tuple(tuple(a) for a in _r['faces'])
+    autoload_list = tuple(tuple(a) for a in _r['autoload'])
+    del _f, _r
+except (OSError, ValueError, KeyError):
+    pass
+"""
+
+
 def registry(config):
     """The text of wasp/appregistry.py for the config."""
+    data = registry_data(config)
     out = ['# This file is auto generated from the wasp.toml. Manual changes will be overwritten. \n\n']
-
-    # Software to display in the software app
-    out.append('software_list = (\n')
-    for app in config.get('app'):
-        if not app.get('quick_ring'):
-            out.append('    (\'' + _module(app.get('file')) + '\', \''
-                       + _file_path_to_display_name(app.get('file')) + '\'),\n')
-    out.append(')\n\n')
-
-    # Software to display in the faces app
-    out.append('faces_list = (\n')
-    for face in config.get('watchface'):
-        out.append('    (\'' + _module(face.get('file')) + '\',\''
-                   + _file_path_to_display_name(face.get('file')) + '\'),\n')
-    out.append(')\n\n')
-
-    # Software to be loaded at startup (default watch face, quick ring apps, any apps marked auto_load in the config)
-    out.append('autoload_list = (\n')
-
-    # Fist app to autoload should be the default watch face
-    default_watchface = None
-    for watchface in config.get('watchface'):
-        if watchface.get('default'):
-            default_watchface = watchface
-        elif not default_watchface:
-            default_watchface = watchface
-    watchface_path = _module(default_watchface.get('file')) + '.' + _file_path_to_class_name(default_watchface.get('file'))
-    out.append('    (\'' + watchface_path + '\', True, False, True),\n')
-
-    # The next apps should be the quick ring and any auto_load apps (in order specified in the config)
-    for app in config.get('app'):
-        if (app.get('quick_ring') or app.get('auto_load')):
-            app_path = _module(app.get('file')) + '.' + _file_path_to_class_name(app.get('file'))
-            app_quick_ring = str(not (app.get('quick_ring') is None))
-            app_no_except = str(not (app.get('no_except') is None))
-            out.append('    (\'' + app_path + '\', ' + app_quick_ring + ', False, ' + app_no_except + '),\n')
-    out.append(')\n\n')
+    for name in ('software', 'faces', 'autoload'):
+        out.append(f'{name}_list = (\n')
+        for entry in data[name]:
+            out.append(f'    {tuple(entry)!r},\n')
+        out.append(')\n\n')
+    out.append(ROMFS_OVERRIDE)
     return ''.join(out)
+
+
+def all_apps(config, enable=True):
+    """The config, with every other app and watch face added; with enable,
+    every app starts enabled. The quick ring and the default watch face
+    stay as the config has them."""
+    config = {key: [dict(entry) for entry in value] for key, value in config.items()}
+    for key, folder in (('app', 'apps'), ('watchface', 'watch_faces')):
+        listed = {entry['file'] for entry in config.get(key, [])}
+        for path in sorted((ROOT / folder).glob('*.py')):
+            rel = f'{folder}/{path.name}'
+            if rel not in listed:
+                config.setdefault(key, []).append({'file': rel})
+    if enable:
+        for app in config['app']:
+            if app['file'] not in NEEDS_A_FILE:
+                app.setdefault('auto_load', True)
+    return config
 
 
 def main(path):
     with open(path, 'rb') as config_file:
         config = tomllib.load(config_file)
 
-    # Copy selected apps and watch faces to the wasp app user directory
-    for app in config.get('app') + config.get('watchface'):
+    # Copy every app and watch face to the wasp app user directory: the
+    # simulator has them all, the firmware freezes what the manifest lists
+    every = all_apps(config, enable=False)
+    for app in every.get('app') + every.get('watchface'):
         os.system('cp ' + app.get('file') + ' wasp/apps/user/' + app.get('file').split('/')[-1])
 
     # Create the user app manifest containing all user apps and watch faces
@@ -90,9 +144,16 @@ def main(path):
             manifest_file.write('    \'' + 'apps/user/' + app.get('file').split('/')[-1] + '\',\n')
         manifest_file.write(')')
 
-    # Create a registry for the os to use to populate its lists
+    # Create a registry for the os to use to populate its lists, and the
+    # same as data for the ROMFS image (see tools/mkromfs.py)
     with open('wasp/appregistry.py', 'w') as reg_file:
         reg_file.write(registry(config))
+    with open('wasp/apps/user/apps.json', 'w') as f:
+        json.dump(registry_data(config), f)
+    # The simulator's, which comes first on its path: every app and watch
+    # face can be picked, those wasp.toml enables start enabled
+    with open('wasp/boards/simulator/appregistry.py', 'w') as reg_file:
+        reg_file.write(registry(every))
 
 
 if __name__ == '__main__':

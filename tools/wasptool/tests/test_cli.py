@@ -443,3 +443,40 @@ def test_alarm_unset_checks_the_time(capsys):
     with pytest.raises(SystemExit) as e:
         cli.main(['alarm', 'unset', '7:75'])
     assert e.value.code == 2 and 'not a time of day' in capsys.readouterr().err
+
+
+def test_apps_list_shows_the_room(monkeypatch, tmp_path, capsys):
+    import base64
+    import contextlib
+    import json
+    import types
+    from wasptool import watch
+
+    def entry(module, kind='app', size=100):
+        return {'module': module, 'label': module.title(), 'class': module.title() + 'App',
+                'kind': kind, 'size': size, 'requires': [],
+                'mpy': base64.b64encode(b'M' * size).decode()}
+    catalog = tmp_path / 'apps.json'
+    catalog.write_text(json.dumps({'version': '0.5', 'romfs_size': 4096, 'apps': [
+        entry('snake'), entry('stopwatch'), entry('week_clock', 'face')]}))
+
+    @contextlib.asynccontextmanager
+    async def session(args, resume=True):
+        yield types.SimpleNamespace()
+
+    async def version(repl):
+        return '0.5'
+
+    async def installed(repl):
+        return {'apps': ['snake'], 'watchfaces': ['week_clock'], 'quick_ring': []}
+    monkeypatch.setattr(cli, 'session', session)
+    monkeypatch.setattr(watch, 'version', version)
+    monkeypatch.setattr(watch, 'installed_apps', installed)
+    with pytest.raises(SystemExit) as e:
+        cli.main(['apps', 'list', '--catalog', str(catalog)])
+    assert e.value.code == 0
+    out = capsys.readouterr().out
+    assert 'Other apps: stopwatch (100 bytes)' in out
+    room = [line for line in out.splitlines() if line.startswith('Room:')][0]
+    used = int(room.split()[1])
+    assert room == f'Room: {used} of 4096 bytes used, {4096 - used} free'
