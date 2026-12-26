@@ -185,3 +185,54 @@ export async function addImage(c, bytes, name, progress) {
 export function removeImage(c, name) {
   return c.exec(`import os\nos.remove(${py(GALLERY + '/' + name)})`);
 }
+
+// The apps.json of the watch's ROMFS (see apps.js), or null if it has
+// none, or none for its firmware
+export function installedApps(c) {
+  return c.json("try:\n with open('/rom/apps.json') as _f:\n  print(_f.read())\n del _f\n" +
+                "except OSError:\n print('null')");
+}
+
+// While the ROMFS is written the watch shows this app, whose code is in
+// RAM: the system keeps feeding the watchdog, and nothing runs from the
+// flash being erased. As in wasptool's watch.py.
+const ROMFS_START = [
+  BINASCII + 'import vfs, wasp',
+  'class _Updating:\n' +
+  "    NAME = 'Updating'\n" +
+  '    def foreground(self):\n' +
+  '        d = wasp.watch.drawable\n' +
+  '        d.fill()\n' +
+  "        d.string('Updating apps', 0, 108, width=240)\n" +
+  '        wasp.system.request_tick(1000)\n' +
+  '    def tick(self, ticks):\n' +
+  '        wasp.system.keep_awake()',
+  'wasp.system.switch(_Updating())\nwasp.system.navigate = lambda *a: None\n' +
+  "try:\n    vfs.umount('/rom')\nexcept OSError:\n    pass",
+];
+
+// Write a ROMFS image, then restart the watch: it disconnects. The first
+// piece, with the header, goes last: an image cut short is not mounted,
+// so the watch starts without those apps rather than crashing.
+export async function writeRomfs(c, bytes, progress) {
+  for (const piece of ROMFS_START) await c.exec(piece);
+  const size = Number(await c.exec('print(len(vfs.rom_ioctl(2, 0)))'));
+  if (bytes.length > size) {
+    throw new Error(`The image is ${bytes.length} bytes, the watch has room for ${size}.`);
+  }
+  const r = Number(await c.exec(`print(vfs.rom_ioctl(3, 0, ${bytes.length}))`, 30000));
+  if (r < 0) throw new Error(`Erasing the apps failed (${r}).`);
+  const offsets = [];
+  for (let i = PIECE; i < bytes.length; i += PIECE) offsets.push(i);
+  offsets.push(0);
+  let done = 0;
+  for (const i of offsets) {
+    const out = await c.exec(`_r = vfs.rom_ioctl(4, 0, ${i}, binascii.a2b_base64(` +
+                             `'${base64(bytes.subarray(i, i + PIECE))}'))\nif _r:\n    print(_r)`);
+    if (out.trim()) throw new Error(`Writing the apps failed at ${i} (${out.trim()}).`);
+    done += Math.min(PIECE, bytes.length - i);
+    progress?.(done, bytes.length);
+  }
+  // The watch restarts before it can answer
+  await c.send('import machine\nmachine.reset()');
+}

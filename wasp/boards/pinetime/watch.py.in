@@ -58,6 +58,7 @@ from drivers.vibrator import Vibrator
 from drivers.nor_flash import NORFlash
 
 #include('boards/nrf52832/bluetooth.py')
+#include('boards/nrf52832/romfs.py')
 import waspnrf
 
 class Backlight(object):
@@ -189,6 +190,8 @@ try:
     # Only change directory if the button is not pressed (this will
     # allow us access to fix any problems with main.py)!
     if not safe_mode:
+        boot_msg("Mount ROMFS")
+        mount_romfs()
         boot_msg("Enter /flash")
         os.chdir('/flash')
         boot_msg("main.py")

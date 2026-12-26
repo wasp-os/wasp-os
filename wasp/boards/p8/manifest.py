@@ -5,10 +5,13 @@ import os, sys
 
 sys.path.append(os.path.dirname(os.getcwd()))
 import manifest_240x240
-import manifest_user_apps
 
 freeze('.', 'watch.py', opt=3)
-freeze('../..', manifest_240x240.manifest + manifest_user_apps.manifest +
+# The watch face for a watch without a ROMFS image, or with one for
+# another firmware: as the top-level module 'clock' (see Manager.register)
+freeze('../../../watch_faces', 'clock.py', opt=3)
+# The wasp.toml apps go in the ROMFS image instead (see tools/mkromfs.py)
+freeze('../..', manifest_240x240.manifest +
     (
         'boot.py',
         'draw565.py',
