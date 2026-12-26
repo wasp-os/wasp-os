@@ -29,3 +29,8 @@ MPY_CROSS_FLAGS += -march=armv7m
 # Make port/wasp_modtime.c findable for MICROPY_PY_TIME_INCLUDEFILE (kept out of
 # the board dir root because the nrf Makefile compiles every *.c found there)
 INC += -I$(BOARD_COMMON)/port
+
+# Drop the C functions nothing calls (lib/libm's erf and lgamma, for one):
+# LTO alone keeps them
+CFLAGS += -ffunction-sections -fdata-sections
+LDFLAGS += -Wl,--gc-sections
