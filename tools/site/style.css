@@ -65,3 +65,7 @@ details { margin-top: 2rem; }
 .news-list { list-style: none; padding: 0; }
 .news-list li { margin: 0 0 1rem; }
 .news h2 { margin-top: 2rem; }
+
+.picks { list-style: none; padding: 0; columns: 12rem; }
+.picks li { break-inside: avoid; }
+meter { width: 100%; }

@@ -224,6 +224,66 @@ async def push(repl, data, remote, progress=None):
         progress(0, 0)
 
 
+# Before the ROMFS is rewritten: show a screen of RAM code, so that the
+# manager (which feeds the watchdog) runs nothing from the flash being
+# erased, and keep a swipe from opening the launcher, whose apps live there
+ROMFS_START = BINASCII + """import vfs, wasp
+class _Updating:
+    NAME = 'Updating'
+    def foreground(self):
+        d = wasp.watch.drawable
+        d.fill()
+        d.string('Updating apps', 0, 108, width=240)
+        wasp.system.request_tick(1000)
+    def tick(self, ticks):
+        wasp.system.keep_awake()
+wasp.system.switch(_Updating())
+wasp.system.navigate = lambda *a: None
+try:
+    vfs.umount('/rom')
+except OSError:
+    pass
+"""
+
+
+async def installed_apps(repl):
+    """The apps.json of the watch's ROMFS (see romfs.registry), or None if
+    it has none, or none for its firmware."""
+    import json
+    return json.loads(await repl.exec(
+        'try:\n'
+        "    with open('/rom/apps.json') as _f:\n"
+        '        print(_f.read())\n'
+        '    del _f\n'
+        'except OSError:\n'
+        "    print('null')"))
+
+
+async def write_romfs(repl, data, progress=None):
+    """Write a ROMFS image (see tools/mkromfs.py), then restart the watch.
+
+    The first piece, with the header, goes last: an image cut short is not
+    mounted, so the watch starts without those apps rather than crashing.
+    """
+    await repl.exec(ROMFS_START)
+    size = int(await repl.exec('print(len(vfs.rom_ioctl(2, 0)))'))
+    if len(data) > size:
+        raise ValueError(f'the image is {len(data)} bytes, the ROMFS only {size}')
+    r = await repl.exec(f'print(vfs.rom_ioctl(3, 0, {len(data)}))')
+    if int(r) < 0:
+        raise OSError(f'erasing the ROMFS failed ({r.strip()})')
+    offsets = list(range(PIECE, len(data), PIECE)) + [0]
+    for done, i in enumerate(offsets, 1):
+        b64 = base64.b64encode(data[i:i + PIECE])
+        r = await repl.exec(f'_r = vfs.rom_ioctl(4, 0, {i}, binascii.a2b_base64({b64!r}))\n'
+                            'if _r:\n    print(_r)')
+        if r.strip():
+            raise OSError(f'writing the ROMFS failed at {i} ({r.strip()})')
+        if progress:
+            progress(min(done * PIECE, len(data)), len(data))
+    await reset(repl)
+
+
 GALLERY = 'gallery'
 
 

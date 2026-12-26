@@ -13,7 +13,7 @@ import time
 
 from bleak.exc import BleakError
 
-from wasptool import __version__, ble, dafit, dfu, image, releases, watch
+from wasptool import __version__, ble, dafit, dfu, image, releases, romfs, watch
 from wasptool.repl import Repl, ReplError
 
 
@@ -271,6 +271,109 @@ async def cmd_push(args):
     remote = args.remote or os.path.basename(args.local)
     async with session(args) as repl:
         await watch.push(repl, data, remote, progress_bar(f'{args.local} -> {remote}'))
+
+
+async def cmd_romfs(args):
+    with open(args.image, 'rb') as f:
+        data = f.read()
+    image_version = romfs.version_of(data)
+    async with session(args) as repl:
+        version = await watch.version(repl)
+        if image_version != version and not args.force:
+            print(f'{args.image} is for wasp-os {image_version}, the watch runs {version}: '
+                  'the watch would not use it (--force writes it anyway)', file=sys.stderr)
+            return 1
+        await watch.write_romfs(repl, data, progress_bar(f'{args.image} -> ROMFS'))
+    print('Written: the watch is restarting')
+
+
+async def _catalog(args, repl, version):
+    """The catalogue for the watch's firmware: from --catalog, a file or
+    URL, or else the one published with that build."""
+    if args.catalog:
+        if args.catalog.startswith(('http://', 'https://')):
+            data = releases._get(args.catalog)
+        else:
+            with open(args.catalog, 'rb') as f:
+                data = f.read()
+        catalog = json.loads(data)
+    else:
+        manifest = releases.fetch()
+        board = await watch.board(repl)
+        release = next((r for r in releases.for_board(manifest, board)
+                        if r['version'] == version), None)
+        if release is None:
+            raise romfs.CatalogError(f'wasp-os {version} is not published: '
+                                     'give its catalogue with --catalog')
+        catalog = json.loads(releases.download(manifest, release, board, 'apps'))
+    if catalog['version'] != version:
+        raise romfs.CatalogError(f'The catalogue is for wasp-os {catalog["version"]}, '
+                                 f'the watch runs {version}')
+    return catalog
+
+
+async def cmd_apps(args):
+    async with session(args) as repl:
+        version = await watch.version(repl)
+        installed = await watch.installed_apps(repl) or {
+            'apps': [], 'watchfaces': [], 'quick_ring': []}
+        try:
+            catalog = await _catalog(args, repl, version)
+        except (romfs.CatalogError, releases.ReleaseError, OSError) as e:
+            if args.action != 'list':
+                print(e, file=sys.stderr)
+                return 1
+            catalog = None
+        apps = list(installed['apps'])
+        face = (installed['watchfaces'] or ['clock'])[0]
+        quick = list(installed['quick_ring'])
+
+        if args.action == 'list':
+            print('Watch face:', face)
+            print('Apps:', ', '.join(apps) or '-')
+            if catalog:
+                def describe(a):
+                    size = 'built in' if a.get('builtin') else '%d bytes' % a['size']
+                    return f'{a["module"]} ({size})'
+                rest = [a for a in catalog['apps'] if a['module'] not in apps + [face]]
+                print('Other watch faces:', ', '.join(describe(a) for a in rest
+                                                      if a['kind'] == 'face') or '-')
+                print('Other apps:', ', '.join(describe(a) for a in rest
+                                               if a['kind'] == 'app') or '-')
+                try:
+                    used = len(romfs.build(catalog, apps, face, quick))
+                    print(f'Room: {used} of {catalog["romfs_size"]} bytes used, '
+                          f'{catalog["romfs_size"] - used} free')
+                except romfs.CatalogError as e:
+                    print('Room:', e)
+            return 0
+
+        try:
+            for name in args.names:
+                entry = romfs.find(catalog, name)
+                m = entry['module']
+                if entry['kind'] == 'face':
+                    # One watch face: adding one replaces it, removing it
+                    # goes back to the one in the firmware
+                    if args.action == 'add':
+                        face = m
+                    elif m == face:
+                        face = 'clock'
+                elif args.action == 'add':
+                    if m not in apps:
+                        apps.append(m)
+                    if args.quick_ring and m not in quick:
+                        quick.append(m)
+                elif m in apps:
+                    apps.remove(m)
+            data = romfs.build(catalog, apps, face, quick)
+        except romfs.CatalogError as e:
+            print(e, file=sys.stderr)
+            return 1
+        print(f'Watch face: {face}; apps: {", ".join(apps) or "-"} '
+              f'({len(data)} of {catalog["romfs_size"]} bytes)')
+        await watch.write_romfs(repl, data, progress_bar('Apps -> ROMFS'))
+    print('Written: the watch is restarting')
 
 
 async def cmd_pull(args):
@@ -635,6 +738,24 @@ def parser():
     c = command('push', cmd_push, 'copy a file to the watch')
     c.add_argument('local')
     c.add_argument('remote', nargs='?', help='default: the same name, in /flash')
+
+    c = command('romfs', cmd_romfs,
+                'replace the apps in the ROMFS with an image from make romfs')
+    c.add_argument('image', help='for example build-pinetime/romfs.img')
+    c.add_argument('--force', action='store_true',
+                   help='write an image built for another firmware version')
+
+    c = command('apps', cmd_apps,
+                'list the watch face and apps in the ROMFS, add or remove apps, '
+                'or change the watch face')
+    c.add_argument('action', nargs='?', choices=('list', 'add', 'remove'), default='list')
+    c.add_argument('names', nargs='*', metavar='NAME',
+                   help='for example snake, or WeekClock (adding a watch face replaces the one there)')
+    c.add_argument('--catalog', metavar='FILE|URL',
+                   help="wasp-os-apps-VERSION.json from make (default: the one "
+                        "published with the watch's firmware)")
+    c.add_argument('--quick-ring', action='store_true',
+                   help='with add: put the apps on the quick ring')
 
     c = command('pull', cmd_pull, 'copy a file from the watch')
     c.add_argument('remote')

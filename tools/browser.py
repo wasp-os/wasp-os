@@ -29,24 +29,10 @@ BOARD = WASP / 'boards' / 'browser'
 SKIP_DIRS = {'boards', 'modules', '__pycache__'}
 SKIP_FILES = {'main.py', 'boot.py', 'shell.py'}
 
-# Apps that refuse to start without a file of their own on /flash
-NEEDS_A_FILE = {'apps/haiku.py'}
-
-
 def all_apps():
     """wasp.toml, with every other app and watch face added and enabled."""
     with open(ROOT / 'wasp.toml', 'rb') as f:
-        config = tomllib.load(f)
-    for key, folder in (('app', 'apps'), ('watchface', 'watch_faces')):
-        listed = {entry['file'] for entry in config[key]}
-        for path in sorted((ROOT / folder).glob('*.py')):
-            rel = f'{folder}/{path.name}'
-            if rel not in listed:
-                config[key].append({'file': rel})
-    for app in config['app']:
-        if app['file'] not in NEEDS_A_FILE:
-            app.setdefault('auto_load', True)
-    return config
+        return configure_wasp_apps.all_apps(tomllib.load(f))
 
 
 def python_files(config):
