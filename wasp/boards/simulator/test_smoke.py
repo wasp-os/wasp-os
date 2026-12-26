@@ -401,3 +401,42 @@ def test_gadgetbridge_version(system, capsys):
     assert ver['fw'] == VERSION
     assert ver['hw']
     assert status['t'] == 'status'
+
+def test_pairing_shows_the_pin(system):
+    import pairing
+    system.sleep()
+    pairing._pairing('123456')
+    assert system.sleep_at
+    assert system.app.NAME == 'Pairing'
+    assert system.app.pin == '123456'
+    pairing._paired(0x85, 0)    # Failed: no bonds to store
+    assert system.app is system.quick_ring[0]
+
+@pytest.fixture
+def pin(system, monkeypatch):
+    import pairing
+    hung_up = []
+    monkeypatch.setattr(pairing.ble, 'pair_cancel', lambda: hung_up.append(1) or True,
+                        raising=False)
+    pairing._pairing('123456')
+    assert system.app.NAME == 'Pairing'
+    return hung_up
+
+def test_pairing_cancel(system, pin):
+    system.app.touch((wasp.EventType.TOUCH, 120, 214))
+    assert pin and system.app is system.quick_ring[0]
+
+def test_pairing_button_cancels(system, pin):
+    system._handle_button(True)
+    assert pin and system.app is system.quick_ring[0]
+
+def test_pairing_times_out(system, pin):
+    system.app.tick(29)
+    assert not pin and system.app.NAME == 'Pairing'
+    system.app.tick(1)
+    assert pin and system.app is system.quick_ring[0]
+
+def test_pairing_link_drops(system, pin):
+    import pairing
+    pairing._paired(0xff, 0)    # The host went away
+    assert not pin and system.app is system.quick_ring[0]
