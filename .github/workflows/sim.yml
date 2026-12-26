@@ -25,6 +25,13 @@ jobs:
       id:   install-modules
       run:  uv sync --locked
 
+    - name: Build MicroPython's unix port, for the flash driver test
+      id:   build-unix-port
+      run:  |
+          git submodule update --init micropython
+          make -C micropython/ports/unix submodules
+          make -C micropython/ports/unix -j4
+
     - name: Run the simulator tests
       id:   run-tests
       run:  |
