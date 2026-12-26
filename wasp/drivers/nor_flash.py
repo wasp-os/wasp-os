@@ -8,6 +8,11 @@ Exposes the chip's own 4 KiB erase sector as the LittleFS block size and
 implements the erase ioctl, so LittleFS (which only ever programs freshly
 erased bytes) writes straight to the chip without a read-modify-write
 sector cache. The chip is kept in deep power down between operations.
+
+Nothing may raise out of the block device methods: an exception jumps out
+through LittleFS, which then keeps pointers to its stack, and its next
+commit loops forever. So they return -EIO instead: on a MemoryError, or on
+the watchdog's Hang or a Ctrl-C arriving in the middle.
 """
 
 import time
@@ -26,6 +31,9 @@ _RDID = const(0x9f)    # read JEDEC ID
 _DP = const(0xb9)      # deep power down
 _RDP = const(0xab)     # release from deep power down
 
+_EIO = const(-5)
+_BLANK = b'\xff' * 32
+
 class NORFlash:
     """SPI NOR flash driver.
 
@@ -41,7 +49,10 @@ class NORFlash:
         self._cs = cs
         self._buf = bytearray(4)
         self._mv = memoryview(self._buf)
-        self._chk = bytearray(32)
+        # Made once: slicing a memoryview allocates
+        self._mv1 = self._mv[:1]
+        self._mv2 = self._mv[:2]
+        self._chk = bytearray(len(_BLANK))
 
         self._wake()
         mv = self._mv
@@ -55,16 +66,24 @@ class NORFlash:
             raise ValueError('only 3 byte addressing is supported')
 
     def readblocks(self, blocknum, buf, offset=0):
-        self._read(offset + (blocknum << _SEC_BITS), buf)
+        try:
+            self._read(offset + (blocknum << _SEC_BITS), buf)
+        except BaseException:
+            self._cs(1)
+            return _EIO
 
     def writeblocks(self, blocknum, buf, offset=None):
-        addr = blocknum << _SEC_BITS
-        if offset is None:
-            # Simple (whole block) protocol: the caller expects an erase.
-            self._erase(addr)
-        else:
-            addr += offset
-        self._program(addr, memoryview(buf))
+        try:
+            addr = blocknum << _SEC_BITS
+            if offset is None:
+                # Simple (whole block) protocol: the caller expects an erase.
+                self._erase(addr)
+            else:
+                addr += offset
+            self._program(addr, memoryview(buf))
+        except BaseException:
+            self._cs(1)
+            return _EIO
 
     def ioctl(self, op, arg):
         if op == 4:  # block count
@@ -72,14 +91,18 @@ class NORFlash:
         if op == 5:  # block size
             return _SEC_SIZE
         if op == 6:  # erase block
-            self._erase(arg << _SEC_BITS)
+            try:
+                self._erase(arg << _SEC_BITS)
+            except BaseException:
+                self._cs(1)
+                return _EIO
             return 0
         # 1 (init), 2 (deinit), 3 (sync): nothing to do
 
     def _cmd(self, cmd):
         self._buf[0] = cmd
         self._cs(0)
-        self._spi.write(self._mv[:1])
+        self._spi.write(self._mv1)
         self._cs(1)
 
     def _wake(self):
@@ -97,10 +120,11 @@ class NORFlash:
 
     def _wait_rdy(self):
         mv = self._mv
+        mv2 = self._mv2
         while True:
             mv[0] = _RDSR1
             self._cs(0)
-            self._spi.write_readinto(mv[:2], mv[:2])
+            self._spi.write_readinto(mv2, mv2)
             self._cs(1)
             if not mv[1] & 1:
                 break
@@ -122,7 +146,7 @@ class NORFlash:
         self._start(_READ, addr)
         for _ in range(_SEC_SIZE // len(chk)):
             self._spi.readinto(chk)
-            if any(b != 0xff for b in chk):
+            if chk != _BLANK:
                 blank = False
                 break
         self._cs(1)
