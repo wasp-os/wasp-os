@@ -173,6 +173,15 @@ class Manager():
                 self.register_defaults()
             self._load_settings()
 
+            # Pairing, and iPhone notifications if the firmware has them;
+            # here rather than in main.py, which an upgrade does not replace
+            for name in ('ancs', 'pairing'):
+                try:
+                    __import__(name).start()
+                    break
+                except ImportError:
+                    pass
+
             # System start up...
             watch.display.poweron()
             watch.display.mute(True)
