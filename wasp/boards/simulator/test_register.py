@@ -110,3 +110,22 @@ def test_register_collects_before_the_import(tmp_path, monkeypatch):
     monkeypatch.setattr(wasp.gc, 'collect', lambda: events.append('collect'))
     wasp.Manager().register('apps.collected_app.CollectedAppApp')
     assert events[:2] == ['collect', 'import']
+
+
+def test_the_default_watch_face_comes_first():
+    # wasptool and the companion take the first as the watch face when
+    # they change the apps: in wasp.toml order Clock would replace the
+    # default face
+    import os
+    from paths import ROOT
+    sys.path.insert(0, os.path.join(ROOT, 'tools'))
+    try:
+        import configure_wasp_apps
+    finally:
+        sys.path.pop(0)
+    data = configure_wasp_apps.registry_data({'watchface': [
+        {'file': 'watch_faces/clock.py'},
+        {'file': 'watch_faces/week_clock.py', 'default': True},
+        {'file': 'watch_faces/chrono.py'}]})
+    assert data['watchfaces'] == ['week_clock', 'clock', 'chrono']
+    assert data['autoload'][0][0] == 'apps.user.week_clock.WeekClockApp'

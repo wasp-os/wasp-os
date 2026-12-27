@@ -75,7 +75,8 @@ def registry_data(config):
         'faces': [(_module(f['file']), _file_path_to_display_name(f['file'])) for f in faces],
         'autoload': autoload,
         'apps': [short(a) for a in apps],
-        'watchfaces': [short(f) for f in faces],
+        # The default first: tools take that one as the watch face
+        'watchfaces': [short(f) for f in defaults[-1:] + [f for f in faces if f is not default]],
         'quick_ring': [short(a) for a in apps if a.get('quick_ring')],
     }
 
