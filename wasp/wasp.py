@@ -173,6 +173,12 @@ class Manager():
                 self.register_defaults()
             self._load_settings()
 
+            # A long filesystem operation in a tick is not a hang (see
+            # drivers/nor_flash.py)
+            flash = getattr(watch, 'flash', None)
+            if _alive and hasattr(flash, 'alive'):
+                flash.alive = _alive
+
             # System start up...
             watch.display.poweron()
             watch.display.mute(True)

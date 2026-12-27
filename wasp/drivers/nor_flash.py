@@ -13,6 +13,11 @@ Nothing may raise out of the block device methods: an exception jumps out
 through LittleFS, which then keeps pointers to its stack, and its next
 commit loops forever. So they return -EIO instead: on a MemoryError, or on
 the watchdog's Hang or a Ctrl-C arriving in the middle.
+
+LittleFS sometimes takes seconds over one call, when it scans for free
+blocks or compacts a directory. So the system manager sets ``alive`` to
+the watchdog's alive(), which every block read, write and erase calls:
+a busy filesystem is not a hung one.
 """
 
 import time
@@ -53,6 +58,7 @@ class NORFlash:
         self._mv1 = self._mv[:1]
         self._mv2 = self._mv[:2]
         self._chk = bytearray(len(_BLANK))
+        self.alive = None
 
         self._wake()
         mv = self._mv
@@ -67,6 +73,8 @@ class NORFlash:
 
     def readblocks(self, blocknum, buf, offset=0):
         try:
+            if self.alive:
+                self.alive()
             self._read(offset + (blocknum << _SEC_BITS), buf)
         except BaseException:
             self._cs(1)
@@ -74,6 +82,8 @@ class NORFlash:
 
     def writeblocks(self, blocknum, buf, offset=None):
         try:
+            if self.alive:
+                self.alive()
             addr = blocknum << _SEC_BITS
             if offset is None:
                 # Simple (whole block) protocol: the caller expects an erase.
@@ -92,6 +102,8 @@ class NORFlash:
             return _SEC_SIZE
         if op == 6:  # erase block
             try:
+                if self.alive:
+                    self.alive()
                 self._erase(arg << _SEC_BITS)
             except BaseException:
                 self._cs(1)

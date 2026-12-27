@@ -94,6 +94,13 @@ spi.deinit()
 spi.init(polarity=1, phase=1, baudrate=8000000)
 
 flash = NORFlash(spi, Pin('NOR_CS', Pin.OUT, value=1))
+
+def mount_flash():
+    # LittleFS tracks free blocks 8 to a byte: a lookahead of 128 bytes
+    # covers the whole 4 MiB, so it scans the filesystem for free blocks
+    # (2.2 s) a quarter as often, for 96 bytes of heap. It isn't stored in
+    # the filesystem.
+    os.mount(os.VfsLfs2(flash, lookahead=128), '/flash')
 display = ST7789_SPI(240, 240, spi,
         cs=Pin("DISP_CS", Pin.OUT),
         dc=Pin("DISP_DC", Pin.OUT),
@@ -168,12 +175,12 @@ try:
     boot_msg("Init SPINOR")
     try:
         boot_msg("Mount FS")
-        os.mount(flash, '/flash')
+        mount_flash()
     except (AttributeError, OSError) as e:
         boot_msg("Format FS")
         os.VfsLfs2.mkfs(flash)
         boot_msg("Retry mount FS")
-        os.mount(flash,'/flash')
+        mount_flash()
 
     # Without main.py the watch stops at the boot screen
     try:

@@ -121,11 +121,10 @@ class StepLogger:
         except:
             sz = 0
         f = open(fname, 'ab')
-        # This is a portable (between real Python and MicroPython) way to
-        # grow the file to the right size.
-        f.seek(min(sz, offset))
-        for _ in range(sz, offset, 2):
-            f.write(b'\x00\x00')
+        # Grow the file to the right size, in one write: each write is a
+        # trip through the filesystem
+        if offset > sz:
+            f.write(bytes(offset - sz))
         f.write(self._data)
         f.close()
 

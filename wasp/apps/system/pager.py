@@ -175,4 +175,13 @@ class CrashApp():
 
     def swipe(self, event):
         """Show the exception message in a pager."""
-        wasp.system.switch(PagerApp(self._msg))
+        wasp.system.switch(_TracebackApp(self._msg))
+
+class _TracebackApp(PagerApp):
+    """The crash's traceback, which stays until it is swiped away, like
+    the bombs: long enough to read it, or to take a picture."""
+    def sleep(self):
+        return True
+
+    def wake(self):
+        self._draw()

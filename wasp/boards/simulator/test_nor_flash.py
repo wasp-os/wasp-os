@@ -13,7 +13,7 @@ from paths import ROOT
 
 MICROPYTHON = os.path.join(ROOT, 'micropython/ports/unix/build-standard/micropython')
 
-SCRIPT = r'''
+CHIP = r'''
 import vfs
 from nor_flash import NORFlash
 
@@ -57,6 +57,9 @@ class Chip:
 chip = Chip()
 flash = NORFlash(chip, chip.cs)
 vfs.VfsLfs2.mkfs(flash)
+'''
+
+SCRIPT = CHIP + r'''
 vfs.mount(vfs.VfsLfs2(flash), '/fs')
 import os
 os.mkdir('/fs/d')
@@ -84,8 +87,32 @@ print(sorted(os.listdir('/fs')), os.statvfs('/fs')[3] > 0)
 @pytest.mark.skipif(not os.path.exists(MICROPYTHON),
                     reason='needs the unix port: make -C micropython/ports/unix')
 def test_an_error_mid_write_leaves_littlefs_working():
+    assert run(SCRIPT) == ["['f']", 'True']
+
+
+# Mounted as the watches mount it (see mount_flash in watch.py.in), with
+# the watchdog's alive() counted
+ALIVE = CHIP + r'''
+calls = []
+flash.alive = lambda: calls.append(1)
+vfs.mount(vfs.VfsLfs2(flash, lookahead=128), '/fs')
+with open('/fs/f', 'w') as f:
+    f.write('x' * 5000)
+written = len(calls)
+with open('/fs/f') as f:
+    print(len(f.read()), written > 0, len(calls) > written)
+'''
+
+
+@pytest.mark.skipif(not os.path.exists(MICROPYTHON),
+                    reason='needs the unix port: make -C micropython/ports/unix')
+def test_every_block_tells_the_watchdog_it_is_alive():
+    assert run(ALIVE) == ['5000', 'True', 'True']
+
+
+def run(script):
     env = dict(os.environ, MICROPYPATH=os.path.join(ROOT, 'wasp/drivers'))
-    out = subprocess.run([MICROPYTHON, '-X', 'heapsize=4M', '-c', SCRIPT], env=env, capture_output=True,
+    out = subprocess.run([MICROPYTHON, '-X', 'heapsize=4M', '-c', script], env=env, capture_output=True,
                          text=True, timeout=20)
     assert out.returncode == 0, out.stderr
-    assert out.stdout.split() == ["['f']", 'True']
+    return out.stdout.split()
