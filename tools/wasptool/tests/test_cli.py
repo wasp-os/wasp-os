@@ -480,3 +480,44 @@ def test_apps_list_shows_the_room(monkeypatch, tmp_path, capsys):
     room = [line for line in out.splitlines() if line.startswith('Room:')][0]
     used = int(room.split()[1])
     assert room == f'Room: {used} of 4096 bytes used, {4096 - used} free'
+
+
+@pytest.mark.parametrize('restart', [False, True])
+def test_session_resumes_only_a_watch_that_stays(monkeypatch, restart):
+    # Writing the apps restarts the watch: resuming it then fails with
+    # "The watch disconnected", though all went well
+    import argparse
+    import asyncio
+    from wasptool import ble, repl as repl_module, watch
+    log = []
+
+    class Console:
+        connected = True
+
+        async def close(self):
+            log.append('close')
+
+    async def connect(*a):
+        return Console()
+
+    async def enter(self):
+        pass
+
+    async def start(self, code):
+        log.append(code.splitlines()[-1])
+        raise ConnectionError('The watch disconnected')
+
+    async def resume(repl):
+        log.append('resume')
+    monkeypatch.setattr(ble, 'connect', connect)
+    monkeypatch.setattr(repl_module.Repl, 'enter', enter)
+    monkeypatch.setattr(repl_module.Repl, 'start', start)
+    monkeypatch.setattr(watch, 'resume', resume)
+
+    async def run():
+        args = argparse.Namespace(device=None, retries=1, timeout=1, verbose=False)
+        async with cli.session(args) as repl:
+            if restart:
+                await watch.reset(repl)
+    asyncio.run(run())
+    assert log == (['machine.reset()', 'close'] if restart else ['resume', 'close'])

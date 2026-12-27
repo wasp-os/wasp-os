@@ -356,6 +356,7 @@ async def reset(repl, bootloader=False):
                 "getattr(machine, 'bootloader', None))()")
     else:
         call = 'machine.reset()'
+    repl.restarted = True
     try:
         await repl.start('import machine\n' + call)
     except (BleakError, ConnectionError):

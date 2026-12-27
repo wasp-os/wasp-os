@@ -52,7 +52,8 @@ async def session(args, resume=True):
                 with contextlib.suppress(BleakError, OSError):
                     await repl.leave()
             raise
-        if resume:
+        # A watch that restarts (see watch.reset) has gone
+        if resume and not repl.restarted:
             await watch.resume(repl)
     finally:
         await console.close()

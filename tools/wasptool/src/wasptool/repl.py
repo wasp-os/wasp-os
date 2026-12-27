@@ -25,6 +25,8 @@ class Repl:
     def __init__(self, stream):
         self.stream = stream
         self._paste = True
+        # Set by watch.reset(): the watch has gone, so leave it be
+        self.restarted = False
 
     async def enter(self):
         """Enter the raw REPL.
