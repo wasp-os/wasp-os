@@ -650,10 +650,12 @@ class Manager():
                 now = rtc.get_uptime_ms()
 
                 if self.tick_expiry <= now:
-                    ticks = 0
-                    while self.tick_expiry <= now:
-                        self.tick_expiry += self.tick_period_ms
-                        ticks += 1
+                    # Not one by one: after hours asleep with an app that
+                    # keeps running, such as Stopclock, that took longer
+                    # than the watchdog allows
+                    period = self.tick_period_ms
+                    ticks = (now - self.tick_expiry) // period + 1
+                    self.tick_expiry += ticks * period
                     self.app.tick(ticks)
 
             state = self._button.get_event()
