@@ -1,6 +1,7 @@
 import os
 import pytest
 import time
+import signal
 import wasp
 import apps.test
 import settings
@@ -50,6 +51,33 @@ def test_app(system, name):
     for i in range(4):
         system.step()
     system.switch(system.quick_ring[0])
+
+def test_waking_up_catches_up_on_ticks_at_once(system, monkeypatch):
+    # Stopclock keeps running while the watch sleeps, but nothing ticks
+    # then: waking up after a long sleep catches up on all those ticks
+    system.switch(system.apps['Stopclock'])
+    ticks = []
+    monkeypatch.setattr(system.app, 'tick', ticks.append)
+    now = wasp.watch.rtc.get_uptime_ms()
+    start = now - 365 * 24 * 3600 * 1000
+    system.tick_expiry = start
+
+    def hung(signum, frame):
+        raise TimeoutError('catching up on a year of ticks one by one')
+    signal.signal(signal.SIGALRM, hung)
+    signal.alarm(2)
+    try:
+        system._tick()
+    finally:
+        signal.alarm(0)
+        signal.signal(signal.SIGALRM, signal.SIG_DFL)
+        expiry = system.tick_expiry
+        system.switch(system.quick_ring[0])
+
+    period = 97
+    assert ticks[0] > (now - start) // period
+    assert expiry == start + ticks[0] * period
+    assert now < expiry <= wasp.watch.rtc.get_uptime_ms() + period
 
 def test_constructor(system, constructor):
     # Special case for the notification app
