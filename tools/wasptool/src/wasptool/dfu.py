@@ -12,7 +12,8 @@ import logging
 import zipfile
 
 from bleak import BleakClient, BleakScanner
-from bleak.exc import BleakError
+from bleak.exc import (BleakError, BleakGATTProtocolError,
+                       BleakGATTProtocolErrorCode)
 
 from . import ble
 from .ble import DFU_SERVICE
@@ -40,6 +41,11 @@ RESULTS = {1: 'success', 2: 'invalid state', 3: 'not supported',
 STEPS = {START_DFU: 'starting', INITIALIZE_DFU: 'sending the init packet',
          RECEIVE_FIRMWARE_IMAGE: 'receiving the image',
          VALIDATE_FIRMWARE: 'validating the image'}
+
+# InfiniTime answers this while over-the-air updates are off in its settings
+NOT_ALLOWED = BleakGATTProtocolErrorCode.INSUFFICIENT_AUTHORIZATION
+OTA_DISABLED = ('InfiniTime refused the update. Enable over-the-air updates '
+                'in the settings on the watch, and try again')
 
 # What a package updates: the program mode of START_DFU
 SOFTDEVICE = 1
@@ -278,6 +284,10 @@ class Updater:
                 await self._command(START_DFU, self.mode)
                 return
             except (BleakError, OSError) as e:
+                if (self.target == 'infinitime'
+                        and isinstance(e, BleakGATTProtocolError)
+                        and e.args[0] == NOT_ALLOWED):
+                    raise DfuError(OTA_DISABLED) from e
                 if attempt == self._retries:
                     raise
                 log.warning('The bootloader refused the update (%s), '
