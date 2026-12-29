@@ -6,7 +6,7 @@ import json
 import zipfile
 
 import pytest
-from bleak.exc import BleakError
+from bleak.exc import BleakError, BleakGATTProtocolError
 
 from wasptool import dfu
 
@@ -117,6 +117,34 @@ def test_update_refused_at_first():
     fake, connects = asyncio.run(go())
     assert fake.image == image
     assert connects == [3]
+
+
+@pytest.mark.parametrize('target, code, error, attempts', (
+    ('infinitime', 8, dfu.DfuError, 1),
+    ('infinitime', 14, BleakGATTProtocolError, 3),
+    ('infinitime', 0x80, BleakGATTProtocolError, 3),
+    ('bootloader', 8, BleakGATTProtocolError, 3)))
+def test_infinitime_refuses(monkeypatch, target, code, error, attempts):
+    """Don't retry while over-the-air updates are off: say what to do."""
+    async def nothing(*args, **kwargs):
+        pass
+    tries = []
+
+    async def go():
+        up = dfu.Updater(None, b'x', b'init')
+        up._retries, up.target = 3, target
+        up.connect = up.close = nothing
+
+        async def refuse(*args):
+            tries.append(args)
+            raise BleakGATTProtocolError(code)
+        up._command = refuse
+        await up.run()
+    monkeypatch.setattr(dfu.asyncio, 'sleep', nothing)
+    with pytest.raises(error) as e:
+        asyncio.run(go())
+    assert len(tries) == attempts
+    assert ('Enable over-the-air' in str(e.value)) == (error is dfu.DfuError)
 
 
 def test_update_failure():
