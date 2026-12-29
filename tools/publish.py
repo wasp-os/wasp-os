@@ -47,8 +47,6 @@ FILES = (
      'Update the bootloader of a watch that has the wasp-os bootloader'),
     ('reloader-mcuboot', 'reloader-mcuboot-{board}-*.zip',
      'Install the wasp-os bootloader on a watch that runs InfiniTime'),
-    ('reloader-factory', 'reloader-factory-{board}-*.zip',
-     'Install the wasp-os bootloader on a watch with the factory firmware'),
     ('bootloader-daflasher', 'bootloader-daflasher-{board}-*.zip',
      'Install the wasp-os bootloader with DaFlasher'),
     ('bootloader-hex', 'bootloader.hex',
