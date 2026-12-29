@@ -296,9 +296,8 @@ can be used to install wasp-bootloader:
 
 .. warning::
 
-    Do not flash ``reloader-factory-pinetime-0.5.zip``, or the
-    ``reloader-factory`` file of an older build: they can leave the watch
-    unable to start.
+    Do not flash a ``reloader-factory`` file older than 1.0, or one without
+    a version in its name: it can leave the watch unable to start.
 
 .. _Bootloader DaFlasher:
 
