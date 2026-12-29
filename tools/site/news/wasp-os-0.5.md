@@ -3,7 +3,7 @@ date: 2026-12-18
 
 This is the first release since February 2021. It moves wasp-os to current MicroPython, fixes the hangs and restarts that 0.4 users ran into, and collects five years of contributed apps and watch faces.
 
-**Don't flash `reloader-factory-pinetime-0.5.zip`, and delete it if you have it.** It damages InfiniTime while installing it, and the PineTime no longer starts. The `reloader-factory` files of our builds between 0.4 and 0.5 have the same bug. We removed them all on 28 December 2026 and are working on a fix. Until then, please don't go back from wasp-os to InfiniTime. The other files don't have this problem.
+**Don't flash `reloader-factory-pinetime-0.5.zip`, and delete it if you have it.** It damages InfiniTime while installing it, and the PineTime no longer starts. The `reloader-factory` files of our builds between 0.4 and 0.5 have the same bug. We removed them all on 28 December 2026. To go back to InfiniTime, use [wasp-reloader 1.0](https://github.com/wasp-os/wasp-reloader/releases/tag/v1.0) instead. The other files don't have this problem.
 
 Wasp-os is firmware for hackable nRF52 smart watches, written in MicroPython. Version 0.5 runs on the Pine64 PineTime and the Colmi P8.
 

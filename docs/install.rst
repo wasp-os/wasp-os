@@ -289,13 +289,16 @@ can be used to install wasp-bootloader:
 
 `Over-the-air update from Infinitime to wasp-os <https://www.youtube.com/watch?v=lPasAt1LJmo>`_
 
+.. note::
+
+    To restore the PineTime factory firmware (InfiniTime), follow the steps
+    of the `wasp-reloader 1.0 release <https://github.com/wasp-os/wasp-reloader/releases/tag/v1.0>`_.
+
 .. warning::
 
-    There is currently no safe file to restore the PineTime factory firmware
-    (InfiniTime) with. Do not flash ``reloader-factory-pinetime-0.5.zip`` or
-    the ``reloader-factory`` file of a build between 0.4 and 0.5: they damage
-    InfiniTime while installing it, and the watch no longer starts. The file
-    from wasp-os 0.4 can do the same to PineTimes made since September 2024.
+    Do not flash ``reloader-factory-pinetime-0.5.zip``, or the
+    ``reloader-factory`` file of an older build: they can leave the watch
+    unable to start.
 
 .. _Bootloader DaFlasher:
 
