@@ -232,6 +232,8 @@ that runs InfiniTime: the wasp-bootloader first, then wasp-os itself.
 
 * Ensure the watch is fully charged first. Running out of power during
   this process can brick sealed devices.
+* Recent versions of InfiniTime refuse the update until you enable
+  over-the-air updates in the settings on the watch.
 * Wake the watch so that InfiniTime shows a watch face, then run:
 
   .. code-block:: sh
@@ -264,6 +266,8 @@ can be used to install wasp-bootloader:
   your Android device and download
   `Gadgetbridge <https://f-droid.org/en/packages/nodomain.freeyourgadget.gadgetbridge/>`_
   for Android if you do not already have it.
+* Recent versions of InfiniTime refuse the update until you enable
+  over-the-air updates in the settings on the watch.
 * Wake the device so that InfiniTime is showing a watch face.
 * Connect to the *InfiniTime* device using Gadgetbridge, tap on the "+" button on the
   bottom right of the screen to add a new device, *InfiniTime* should be detected.
@@ -285,14 +289,13 @@ can be used to install wasp-bootloader:
 
 `Over-the-air update from Infinitime to wasp-os <https://www.youtube.com/watch?v=lPasAt1LJmo>`_
 
-.. note::
+.. warning::
 
-    If you want to restore the PineTime factory firmware then you can
-    use Gadgetbridge to do this. Perform a long press reset and then
-    use Gadgetbridge to send ``reloader-factory-pinetime-<version>.zip`` to the *PineDFU*
-    device. GadgetBridge may list *PINE DFU* as an unsupported device.
-    See the work around at the end of
-    :ref:`main OS image<Main OS Gadgetbridge>`.
+    There is currently no safe file to restore the PineTime factory firmware
+    (InfiniTime) with. Do not flash ``reloader-factory-pinetime-0.5.zip`` or
+    the ``reloader-factory`` file of a build between 0.4 and 0.5: they damage
+    InfiniTime while installing it, and the watch no longer starts. The file
+    from wasp-os 0.4 can do the same to PineTimes made since September 2024.
 
 .. _Bootloader DaFlasher:
 

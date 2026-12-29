@@ -3,6 +3,8 @@ date: 2026-12-18
 
 This is the first release since February 2021. It moves wasp-os to current MicroPython, fixes the hangs and restarts that 0.4 users ran into, and collects five years of contributed apps and watch faces.
 
+**Don't flash `reloader-factory-pinetime-0.5.zip`, and delete it if you have it.** It damages InfiniTime while installing it, and the PineTime no longer starts. The `reloader-factory` files of our builds between 0.4 and 0.5 have the same bug. We removed them all on 28 December 2026 and are working on a fix. Until then, please don't go back from wasp-os to InfiniTime. The other files don't have this problem.
+
 Wasp-os is firmware for hackable nRF52 smart watches, written in MicroPython. Version 0.5 runs on the Pine64 PineTime and the Colmi P8.
 
 ## Installing and updating
@@ -17,7 +19,7 @@ This updates a watch that runs wasp-os. It also moves a PineTime from InfiniTime
 
 ## PineTimes made since September 2024
 
-These have InfiniTime bootloader 1.0.1 or later and a different flash chip. Going back to InfiniTime with the `reloader-factory.zip` from wasp-os 0.4 can leave them unable to start. The package in this release contains bootloader 1.0.1, which supports both chips, so use `reloader-factory-pinetime-0.5.zip` and delete older copies (#519).
+These have InfiniTime bootloader 1.0.1 or later and a different flash chip. Going back to InfiniTime with the `reloader-factory.zip` from wasp-os 0.4 can leave them unable to start (#519). Don't use the one from this release either, see the warning at the top.
 
 The newest PineTimes, with bootloader 1.0.2, also have a different display. On InfiniTime it could end up rotated; wasp-os 0.5 sets it up the way InfiniTime's fix does, so it should be fine, but we have not tried it on one yet. If you have one, please tell us how it goes!
 
