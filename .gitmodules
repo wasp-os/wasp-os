@@ -5,9 +5,6 @@
 	path = micropython
 	url = https://github.com/wasp-os/micropython
 	branch = wasp-os-fixes
-[submodule "reloader"]
-	path = reloader
-	url = https://github.com/wasp-os/wasp-reloader
 [submodule "wasp/modules/bma42x-upy"]
 	path = wasp/modules/bma42x-upy
 	url = https://github.com/wasp-os/bma42x-upy

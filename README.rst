@@ -41,9 +41,10 @@ Install a published build
 
 The latest builds for each watch are on `wasp-os.org/builds
 <https://wasp-os.org/builds/>`_. The first time, install the wasp-os
-bootloader with one of the reloader files there, then the firmware; the
-`Installation Guide <https://docs.wasp-os.org/install.html>`_ explains
-how for each watch.
+bootloader, on a PineTime with `wasp-reloader
+<https://github.com/wasp-os/wasp-reloader/releases/latest>`_, then the
+firmware. See the `Installation Guide
+<https://docs.wasp-os.org/install.html>`_.
 
 At the end of the install process your watch will show the time
 together with a date and a battery meter. When the watch goes into power

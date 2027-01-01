@@ -174,14 +174,16 @@ their names:
 
 * ``wasp-os-<board>-<version>.zip``: wasp-os itself, see
   :ref:`Installing wasp-os`.
-* ``reloader-mcuboot-<board>-<version>.zip``: installs the wasp-bootloader
-  on a PineTime that runs InfiniTime.
-* ``reloader-<board>-<version>.zip``: updates the wasp-bootloader on a
-  watch that has it already.
 * ``bootloader-daflasher-<board>-<version>.zip``: installs the
   wasp-bootloader with DaFlasher.
 * ``bootloader.hex``: the wasp-bootloader and the SoftDevice, for an
   :ref:`SWD programmer<Bootloader SWD>`.
+
+If your PineTime runs InfiniTime, you also need
+``reloader-mcuboot-pinetime-<version>.zip`` to install the
+wasp-bootloader. Download it from the `wasp-reloader releases
+<https://github.com/wasp-os/wasp-reloader/releases/latest>`_. If your watch
+already runs wasp-os you don't need it.
 
 Builds from before December 2026 called these ``micropython.zip``,
 ``reloader-mcuboot.zip`` and so on. On a watch that runs wasp-os,
@@ -610,8 +612,9 @@ different watches can't be mixed up once copied elsewhere:
   called it ``micropython.zip``.
 * ``bootloader.hex`` and ``bootloader-daflasher-pinetime-<version>.zip``: the
   wasp-bootloader
-* ``reloader*-pinetime-<version>.zip``: the reloader, used to install or
-  update the bootloader over the air
+
+To build the reloader, see `wasp-reloader
+<https://github.com/wasp-os/wasp-reloader>`_.
 
 To build only the main OS image use ``uv run make -j `nproc` BOARD=pinetime
 micropython``, and to build the optional apps in ``apps/`` (which can be copied
