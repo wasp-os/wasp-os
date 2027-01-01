@@ -35,7 +35,6 @@ jobs:
     - name: Run the simulator tests
       id:   run-tests
       run:  |
-          SDL_VIDEODRIVER=dummy \
           uv run make check
 
     - name: Run the wasptool tests

@@ -49,8 +49,7 @@ submodules :
 	(cd reloader; git submodule update --init)
 	(cd wasp/modules/bma42x-upy; git submodule update --init)
 
-# Fail early if a submodule is missing: a build without bma42x-upy still
-# succeeds, it just has no step counter
+# Fail early if a submodule is missing
 check-submodules :
 	@if git submodule status | grep '^-' || \
 	   { git -C bootloader submodule status; \
@@ -109,8 +108,8 @@ micropython: check-submodules build-$(BOARD_SAFE) wasp/boards/manifest_user_apps
 		build-$(BOARD)/wasp-os-$(PKG).zip
 	$(PYTHON) tools/tagpkg.py $(BOARD) $(VERSION) build-$(BOARD)/wasp-os-$(PKG).zip
 
-# The apps and watch faces wasp.toml selects. They are copied into
-# wasp/apps/user to be frozen, so an edited one must be copied again.
+# The apps and watch faces selected in wasp.toml. Copy them into
+# wasp/apps/user to freeze.
 USER_APP_SOURCES = $(shell sed -n "s/^file *= *['\"]\([^'\"]*\)['\"].*/\1/p" wasp.toml)
 
 wasp/boards/manifest_user_apps.py: wasp.toml $(USER_APP_SOURCES)
@@ -121,8 +120,6 @@ wasp/boards/manifest_user_apps.py: wasp.toml $(USER_APP_SOURCES)
 	mkdir -p wasp/apps/user
 	$(PYTHON) tools/configure_wasp_apps.py wasp.toml
 
-# The version the watch reports (see the About app). Rewritten only when it
-# changes, so the simulator and the docs don't see a new file every time.
 wasp/version.py: FORCE
 	@echo "VERSION = '$(VERSION)'" > $@.tmp
 	@if cmp -s $@.tmp $@; then $(RM) $@.tmp; else mv $@.tmp $@; fi
@@ -164,10 +161,6 @@ sim: wasp/boards/manifest_user_apps.py wasp/version.py
 	PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:wasp/boards/simulator:wasp \
 	$(PYTHON) -i wasp/boards/simulator/main.py
 
-# The simulator in a web browser, in build-browser/ or OUT: serve that
-# directory and open it. MICROPYTHON is a directory with micropython.mjs and
-# micropython.wasm to serve with it; without it the page loads MicroPython
-# from the npm CDN.
 browser: wasp/boards/manifest_user_apps.py wasp/version.py
 	$(PYTHON) tools/browser.py $(if $(OUT),--out $(OUT)) \
 		$(if $(MICROPYTHON),--micropython $(MICROPYTHON))
@@ -177,7 +170,7 @@ ifeq ("$(origin K)", "command line")
 endif
 
 check: wasp/boards/manifest_user_apps.py wasp/version.py
-	PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:wasp/boards/simulator:wasp:wasp/apps/system \
+	SDL_VIDEODRIVER=$${SDL_VIDEODRIVER:-dummy} PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:wasp/boards/simulator:wasp:wasp/apps/system \
 	$(PYTEST) -v -W ignore $(PYTEST_RESTRICT) wasp/boards/simulator
 
 
