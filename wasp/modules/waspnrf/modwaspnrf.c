@@ -111,10 +111,12 @@ static void wasp_wdt_feed(void) {
 // --- hang report ------------------------------------------------------------
 //
 // The watchdog's TIMEOUT interrupt fires two 32 kHz cycles before it resets
-// the watch. Its handler records the code it interrupted at the bottom of the
-// stack area, which neither the bootloader nor wasp-os ever uses, so the
-// record survives the reset and the bootloader. The next boot reads it with
-// waspnrf.hang_report().
+// the watch. Its handler records the code it interrupted, with r0-r12, at the
+// bottom of the stack area, which neither the bootloader nor wasp-os ever
+// uses, so the record survives the reset and the bootloader. The next boot
+// reads it with waspnrf.hang_report(). The registers say what the pc alone
+// can't: in the bytecode interpreter, for example, one of them holds the
+// bytecode pointer, which shows which Python function was running.
 //
 // A fault that keeps recurring is recorded at the faulting instruction,
 // since the port's HardFault_Handler returns to it. A watchdog reset without
@@ -145,10 +147,25 @@ typedef struct {
     uint32_t xpsr;
     uint32_t since_alive;   // ms since the last waspnrf.alive()
     uint32_t button;        // the button was held down: a long press, not a hang
+    uint32_t has_regs;      // not after a fatal error
+    uint32_t regs[13];      // r0-r12 of the stuck code
 } wasp_hang_t;
 
 extern uint32_t _heap_end;
 #define wasp_hang ((volatile wasp_hang_t *)&_heap_end)
+
+// frame: r0-r3, r12, lr, pc, xpsr as the exception pushed them; callee:
+// r4-r11 as the naked handlers below pushed them
+static void wasp_hang_record_regs(const uint32_t *frame, const uint32_t *callee) {
+    for (int i = 0; i < 4; i++) {
+        wasp_hang->regs[i] = frame[i];
+    }
+    for (int i = 0; i < 8; i++) {
+        wasp_hang->regs[4 + i] = callee[i];
+    }
+    wasp_hang->regs[12] = frame[4];
+    wasp_hang->has_regs = 1;
+}
 
 static void wasp_hang_record(uint32_t pc, uint32_t lr, uint32_t xpsr) {
     wasp_hang->pc = pc;
@@ -170,16 +187,18 @@ static void MP_NORETURN wasp_hang_restart(void) {
 }
 
 // Not static, so that the names in the naked handlers survive LTO
-__attribute__((used)) void wasp_wdt_timeout(const uint32_t *frame) {
+__attribute__((used)) void wasp_wdt_timeout(const uint32_t *frame, const uint32_t *callee) {
     // The exception frame: r0-r3, r12, lr, pc, xpsr
+    wasp_hang_record_regs(frame, callee);
     wasp_hang_record(frame[6], frame[5], frame[7]);
     for (;;) {
         // The reset follows
     }
 }
 
-__attribute__((used)) void wasp_hang_swi(const uint32_t *frame) {
+__attribute__((used)) void wasp_hang_swi(const uint32_t *frame, const uint32_t *callee) {
     if (wasp_wdt_restart) {
+        wasp_hang_record_regs(frame, callee);
         wasp_hang_record(frame[6], frame[5], frame[7]);
         wasp_hang_restart();
     }
@@ -189,17 +208,27 @@ __attribute__((used)) void wasp_hang_swi(const uint32_t *frame) {
 // The port's own version is an endless loop, left to the watchdog
 void MP_NORETURN __fatal_error(const char *msg) {
     (void)msg;
+    wasp_hang->has_regs = 0;
     wasp_hang_record((uint32_t)__builtin_return_address(0), 0, 0);
     wasp_hang_restart();
 }
 
+// r4-r11 still hold the stuck code's values on entry: pushed for the C
+// handlers, which see them as callee. The SWI returns when it only throws
+// Hang, so it drops them again (C functions keep r4-r11).
 __attribute__((naked)) void SWI3_EGU3_IRQHandler(void) {
     __asm volatile (
         "tst lr, #4\n"
         "ite eq\n"
         "mrseq r0, msp\n"
         "mrsne r0, psp\n"
-        "b wasp_hang_swi\n"
+        "push {r4-r11}\n"
+        "mov r1, sp\n"
+        "push {r2, lr}\n"
+        "bl wasp_hang_swi\n"
+        "pop {r2, lr}\n"
+        "add sp, sp, #32\n"
+        "bx lr\n"
         );
 }
 
@@ -209,6 +238,8 @@ __attribute__((naked)) void WDT_IRQHandler(void) {
         "ite eq\n"
         "mrseq r0, msp\n"
         "mrsne r0, psp\n"
+        "push {r4-r11}\n"
+        "mov r1, sp\n"
         "b wasp_wdt_timeout\n"
         );
 }
@@ -371,8 +402,10 @@ static mp_obj_t waspnrf_feed(void) {
 }
 static MP_DEFINE_CONST_FUN_OBJ_0(waspnrf_feed_obj, waspnrf_feed);
 
-// (pc, lr, xpsr, ms since alive) of the code that hung before the last
-// watchdog reset, or None. Clears the record.
+// (pc, lr, xpsr, ms since alive, button, r0-r12) of the code that hung
+// before the last watchdog reset, or None. Clears the record. We give r0-r12
+// as 52 bytes, little-endian, because they keep less heap than 13 ints, and
+// we leave them out after a fatal error.
 static mp_obj_t waspnrf_hang_report(void) {
     if (wasp_hang->magic != WASP_HANG_MAGIC) {
         return mp_const_none;
@@ -383,9 +416,10 @@ static mp_obj_t waspnrf_hang_report(void) {
         mp_obj_new_int_from_uint(wasp_hang->xpsr),
         mp_obj_new_int_from_uint(wasp_hang->since_alive),
         mp_obj_new_bool(wasp_hang->button),
+        mp_obj_new_bytes((const byte *)wasp_hang->regs, sizeof(wasp_hang->regs)),
     };
     wasp_hang->magic = 0;
-    return mp_obj_new_tuple(5, items);
+    return mp_obj_new_tuple(wasp_hang->has_regs ? 6 : 5, items);
 }
 static MP_DEFINE_CONST_FUN_OBJ_0(waspnrf_hang_report_obj, waspnrf_hang_report);
 

@@ -8,6 +8,7 @@ import io
 import json
 import logging
 import os
+import struct
 import sys
 import time
 
@@ -100,12 +101,33 @@ def describe_hang(hang):
                          f'{ms} ms after the last alive()')
 
 
+def hang_registers(hang):
+    """r0-r12 from watch.last_hang as ints, or None.
+
+    We add them to the report as 52 bytes, except after a fatal error.
+    Older firmware doesn't have them.
+    """
+    if hang and len(hang) > 5:
+        return struct.unpack('<13I', hang[5])
+    return None
+
+
+def describe_registers(regs):
+    """Rows for r0-r12, seven to a row."""
+    words = [f'r{i}={r:08x}' for i, r in enumerate(regs)]
+    return (('Registers', ' '.join(words[:7])), ('', ' '.join(words[7:])))
+
+
 async def cmd_info(args):
     async with session(args) as repl:
         facts = await watch.info(repl)
         facts['address'] = repl.stream.address
         facts['name'] = repl.stream.name
+    hang = facts.get('last_hang')
+    regs = hang_registers(hang)
     if args.json:
+        if regs:
+            facts['last_hang'] = list(hang[:5]) + [list(regs)]
         print(json.dumps(facts, indent=2))
         return
 
@@ -125,8 +147,10 @@ async def cmd_info(args):
         ('RAM free', f"{facts['ram_free'] // 1024} KB"),
         ('Flash free', '-' if flash is None else f'{flash // 1024} KB'),
     )
-    if facts.get('last_hang'):
-        rows += (describe_hang(facts['last_hang']),)
+    if hang:
+        rows += (describe_hang(hang),)
+        if regs and not hang[4]:
+            rows += describe_registers(regs)
     for label, value in rows:
         print(f'{label:<12} {value}')
 
