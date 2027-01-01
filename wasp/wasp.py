@@ -168,6 +168,11 @@ class Manager():
         global free
 
         if not self.app:
+            if hasattr(watch, 'ble'):
+                try:
+                    watch.ble.battery_level(watch.battery.level())
+                except OSError:
+                    pass
             # Register default apps if main hasn't put anything on the quick ring
             if not self.quick_ring:
                 self.register_defaults()
@@ -559,6 +564,11 @@ class Manager():
         """
         self._battery_at = watch.rtc.uptime + 60
         battery = watch.battery
+        if hasattr(watch, 'ble'):
+            try:
+                watch.ble.battery_level(battery.level())
+            except OSError:
+                pass
         if battery.power() or battery.voltage_mv() >= _POWER_OFF_MV:
             self._battery_low = False
             return
