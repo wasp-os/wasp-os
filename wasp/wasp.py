@@ -179,6 +179,16 @@ class Manager():
             if _alive and hasattr(flash, 'alive'):
                 flash.alive = _alive
 
+            # Pairing, and iPhone notifications if the firmware has them.
+            # We start them here and not in main.py, because an upgrade
+            # doesn't replace main.py
+            for name in ('ancs', 'pairing'):
+                try:
+                    __import__(name).start()
+                    break
+                except ImportError:
+                    pass
+
             # System start up...
             watch.display.poweron()
             watch.display.mute(True)

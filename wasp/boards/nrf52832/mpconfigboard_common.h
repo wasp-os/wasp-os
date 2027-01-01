@@ -12,8 +12,13 @@
 #define MICROPY_PY_MACHINE_UART     (0)
 // The watch is never a Bluetooth central: one link is all it needs
 #define MICROPY_PY_UBLUEPY_CENTRAL  (0)
-// Gadgetbridge writes without flow control; fills the slack below PNVRAM
-#define MICROPY_HW_NUS_RX_BUFFER_SIZE (1024)
+// Gadgetbridge writes without flow control; fills the slack below PNVRAM,
+// less the room the iPhone client takes
+#define MICROPY_HW_NUS_RX_BUFFER_SIZE (896)
+// The console takes only links encrypted after pairing with a PIN
+#define MICROPY_HW_NUS_SECURE       (1)
+// iPhone notifications, time and music (ANCS, CTS and AMS)
+#define MICROPY_PY_BLE_ANCS         (1)
 
 #define MICROPY_PY_MACHINE_HW_PWM   (1)
 #define MICROPY_PY_MACHINE_TIMER_NRF (1)
@@ -38,13 +43,17 @@
 
 // Features wasp-os relies on that sit above the default nrf52832 level
 #define MICROPY_EMIT_THUMB          (1)
-#define MICROPY_EMIT_INLINE_THUMB   (1)
 #define MICROPY_PY_JSON             (1)
 #define MICROPY_PY_SYS_STDFILES     (1)
 #define MICROPY_PY_BUILTINS_INPUT   (1)
 #define MICROPY_PY_TIME_GMTIME_LOCALTIME_MKTIME (1)
 #define MICROPY_PY_TIME_TIME_TIME_NS (1)
 #define MICROPY_PY_TIME_INCLUDEFILE "wasp_modtime.c"
+
+// Left out for flash, as wasp-os does not use them: @micropython.asm_thumb
+// (viper and native still work) and complex numbers
+#define MICROPY_EMIT_INLINE_THUMB   (0)
+#define MICROPY_PY_BUILTINS_COMPLEX (0)
 
 // The filesystem lives on the external SPI NOR flash (LittleFS2), mounted
 // from watch.py. Do not carve an internal flash filesystem or ROMFS.
