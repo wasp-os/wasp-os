@@ -52,6 +52,19 @@ def test_describe_hang(hang, label, text):
     assert cli.describe_hang(hang) == (label, text)
 
 
+def test_hang_registers():
+    regs = bytes(range(52))
+    assert cli.hang_registers(None) is None
+    assert cli.hang_registers((0x1000, 0x2001, 0, 7000, False)) is None
+    got = cli.hang_registers((0x1000, 0x2001, 0x1000000, 10092, False, regs))
+    assert len(got) == 13
+    assert got[0] == 0x03020100 and got[12] == 0x33323130
+    rows = cli.describe_registers(got)
+    assert rows[0] == ('Registers', ' '.join(
+        f'r{i}={0x03020100 + i * 0x04040404:08x}' for i in range(7)))
+    assert rows[1][1].endswith('r12=33323130')
+
+
 class _Stream:
     name, address = 'mpus', 'DD:ED:1A:F1:F1:7A'
 
