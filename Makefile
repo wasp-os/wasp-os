@@ -10,7 +10,7 @@ HARDENING_OFF = -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0 -fno-stack-protector
 # The firmware is built against picolibc.
 LIBC_FLAGS = --specs=picolibc.specs
 
-all : bootloader reloader micropython
+all : bootloader micropython
 
 # If BOARD is undefined then set it up so that expanding it issues an
 # error. That ensures that rules that expand BOARD will be automatically
@@ -29,7 +29,6 @@ PKG = $(BOARD)-$(VERSION)
 clean :
 	$(RM) -r \
 		bootloader/_build-$(BOARD)_nrf52832 \
-		reloader/build-$(BOARD) reloader/src/boards/$(BOARD)/bootloader.h \
 		micropython/mpy-cross/build \
 		micropython/ports/nrf/build-$(BOARD)-s132 \
 		apps/*.mpy \
@@ -46,7 +45,6 @@ submodules :
 	git submodule update --init
 	(cd bootloader; git submodule update --init)
 	(cd micropython/ports/nrf; $(MAKE) submodules)
-	(cd reloader; git submodule update --init)
 	(cd wasp/modules/bma42x-upy; git submodule update --init)
 
 # Fail early if a submodule is missing: a build without bma42x-upy still
@@ -54,7 +52,6 @@ submodules :
 check-submodules :
 	@if git submodule status | grep '^-' || \
 	   { git -C bootloader submodule status; \
-	     git -C reloader submodule status; \
 	     git -C wasp/modules/bma42x-upy submodule status; \
 	     git -C micropython submodule status \
 	         lib/CMSIS_6 lib/micropython-lib lib/nrfx lib/tinyusb; \
@@ -71,21 +68,11 @@ bootloader: check-submodules build-$(BOARD_SAFE)
 		bootloader/_build-$(BOARD)_nrf52832/$(BOARD)_nrf52832_bootloader-*-nosd.hex \
 		bootloader/lib/softdevice/s132_nrf52_6.1.1/s132_nrf52_6.1.1_softdevice.hex \
 		-o build-$(BOARD)/bootloader.hex
-	$(PYTHON) tools/hex2c.py build-$(BOARD)/bootloader.hex > \
-		reloader/src/boards/$(BOARD)/bootloader.h
 	$(PYTHON) -m nordicsemi dfu genpkg \
 		--bootloader bootloader/_build-$(BOARD)_nrf52832//$(BOARD)_nrf52832_bootloader-*-nosd.hex \
 		--softdevice bootloader/lib/softdevice/s132_nrf52_6.1.1/s132_nrf52_6.1.1_softdevice.hex \
 		build-$(BOARD)/bootloader-daflasher-$(PKG).zip
 	$(PYTHON) tools/tagpkg.py $(BOARD) $(VERSION) build-$(BOARD)/bootloader-daflasher-$(PKG).zip
-
-reloader: check-submodules bootloader build-$(BOARD_SAFE)
-	$(MAKE) -C reloader/ BOARD=$(BOARD)
-	$(RM) build-$(BOARD)/reloader*.zip
-	for f in reloader/build-$(BOARD)/reloader*.zip; do \
-		cp $$f build-$(BOARD)/$$(basename $$f .zip)-$(PKG).zip || exit 1; \
-	done
-	$(PYTHON) tools/tagpkg.py $(BOARD) $(VERSION) build-$(BOARD)/reloader*.zip
 
 wasp/boards/$(BOARD_SAFE)/watch.py : wasp/boards/$(BOARD_SAFE)/watch.py.in wasp/boards/nrf52832/bluetooth.py
 	(cd wasp; ../tools/preprocess.py boards/$(BOARD)/watch.py.in > boards/$(BOARD)/watch.py) \
@@ -181,7 +168,7 @@ check: wasp/boards/manifest_user_apps.py wasp/version.py
 	$(PYTEST) -v -W ignore $(PYTEST_RESTRICT) wasp/boards/simulator
 
 
-.PHONY: bootloader reloader docs micropython check-submodules browser
+.PHONY: bootloader docs micropython check-submodules browser
 
 dist: DIST=../wasp-os-$(VERSION)
 dist: pinetime p8
@@ -190,8 +177,6 @@ mrproper :
 	$(RM) -r \
 		$(DIST) build-* \
 		bootloader/_build-* \
-		reloader/build-* \
-		reloader/src/boards/*/bootloader.h \
 		micropython/mpy-cross/build \
 		micropython/ports/nrf/build-*
 # Boards share mpy-cross and generated files, so build them one at a time

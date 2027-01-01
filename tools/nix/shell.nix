@@ -10,9 +10,6 @@ in pkgs.mkShell {
     (pkgs.python3.withPackages (pp: with pp; [
       # Firmware build
       adafruit-nrfutil
-      cbor
-      click
-      cryptography
       intelhex
 
       # Simulator and tests

@@ -39,13 +39,14 @@ DOCS_URL = 'https://docs.wasp-os.org/'
 # in releases.json, how the Makefile names it in build-<board>/ (with the
 # board and version since December 2026) and what it is for. Only the
 # firmware is required: the bootloader files change rarely and need the
-# ARM toolchain to build.
+# ARM toolchain to build. Older releases also have reloaders, which
+# wasp-reloader releases itself now: those have no name here.
 FILES = (
     ('firmware', 'wasp-os-{board}-*.zip',
      'Update the firmware of a watch that runs wasp-os (wasptool ota)'),
-    ('reloader', 'reloader-{board}-*.zip',
+    ('reloader', None,
      'Update the bootloader of a watch that has the wasp-os bootloader'),
-    ('reloader-mcuboot', 'reloader-mcuboot-{board}-*.zip',
+    ('reloader-mcuboot', None,
      'Install the wasp-os bootloader on a watch that runs InfiniTime'),
     ('bootloader-daflasher', 'bootloader-daflasher-{board}-*.zip',
      'Install the wasp-os bootloader with DaFlasher'),
@@ -121,6 +122,8 @@ def board_files(board, version, build, release_dir):
     """Copy a board's files into the release and describe them."""
     files = {}
     for role, pattern, _ in FILES:
+        if not pattern:
+            continue
         matches = glob.glob(os.path.join(build, pattern.format(board=board)))
         if not matches:
             continue

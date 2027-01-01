@@ -35,9 +35,10 @@ Bluetooth: <a href="../companion/">open the companion</a>.</p>
 <p>Your settings, alarms and step count are kept.</p>
 
 <h2>Install wasp-os for the first time</h2>
-<p>First install the wasp-os bootloader with one of the reloader files above,
-then the firmware. The <a href="{{docs_url}}install.html">installation
-guide</a> explains each way.</p>
+<p>First install the wasp-os bootloader, on a PineTime with
+<a href="https://github.com/wasp-os/wasp-reloader/releases/latest">wasp-reloader</a>,
+then the firmware. See the
+<a href="{{docs_url}}install.html">installation guide</a>.</p>
 
 {{older}}
 
