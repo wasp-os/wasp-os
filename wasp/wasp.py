@@ -179,6 +179,16 @@ class Manager():
             if _alive and hasattr(flash, 'alive'):
                 flash.alive = _alive
 
+            # Pairing, and iPhone notifications if the firmware has them.
+            # We start them here and not in main.py, because an upgrade
+            # doesn't replace main.py
+            for name in ('ancs', 'pairing'):
+                try:
+                    __import__(name).start()
+                    break
+                except ImportError:
+                    pass
+
             # System start up...
             watch.display.poweron()
             watch.display.mute(True)
@@ -199,11 +209,16 @@ class Manager():
         app can be used to switch applications off.
         """
 
-        for app in appregistry.autoload_list:
+        for i, app in enumerate(appregistry.autoload_list):
+            rings = len(self.quick_ring)
             try:
                 self.register(app[0], app[1], app[2], app[3])
             except Exception as e:
                 sys.print_exception(e)
+            # The first is the watch face: without it the next app would
+            # take its place. Clock is frozen into every firmware.
+            if i == 0 and len(self.quick_ring) == rings:
+                self.register('apps.user.clock.ClockApp', True, no_except=True)
 
         self.register('apps.system.step_counter.StepCounterApp', True, no_except=True)
         self.register('apps.system.settings.SettingsApp', no_except=True)
@@ -232,11 +247,13 @@ class Manager():
                 try:
                     exec('import ' + modname, ns)
                 except ImportError:
-                    if modname.count('.') != 1 or not modname.startswith('apps.'):
+                    if not modname.startswith('apps.'):
                         raise
-                    # Uploaded to /flash/apps, which boot.py puts on sys.path
-                    modname = modname[5:]
-                    app = app[5:]
+                    # Not frozen: in the ROMFS image or uploaded to
+                    # /flash/apps, both top level on sys.path (see boot.py)
+                    short = modname[modname.rindex('.') + 1:]
+                    app = short + app[len(modname):]
+                    modname = short
                     exec('import ' + modname, ns)
                 app = eval(app + '()', ns)
             except Exception as e:

@@ -443,3 +443,81 @@ def test_alarm_unset_checks_the_time(capsys):
     with pytest.raises(SystemExit) as e:
         cli.main(['alarm', 'unset', '7:75'])
     assert e.value.code == 2 and 'not a time of day' in capsys.readouterr().err
+
+
+def test_apps_list_shows_the_room(monkeypatch, tmp_path, capsys):
+    import base64
+    import contextlib
+    import json
+    import types
+    from wasptool import watch
+
+    def entry(module, kind='app', size=100):
+        return {'module': module, 'label': module.title(), 'class': module.title() + 'App',
+                'kind': kind, 'size': size, 'requires': [],
+                'mpy': base64.b64encode(b'M' * size).decode()}
+    catalog = tmp_path / 'apps.json'
+    catalog.write_text(json.dumps({'version': '0.5', 'romfs_size': 4096, 'apps': [
+        entry('snake'), entry('stopwatch'), entry('week_clock', 'face')]}))
+
+    @contextlib.asynccontextmanager
+    async def session(args, resume=True):
+        yield types.SimpleNamespace()
+
+    async def version(repl):
+        return '0.5'
+
+    async def installed(repl):
+        return {'apps': ['snake'], 'watchfaces': ['week_clock'], 'quick_ring': []}
+    monkeypatch.setattr(cli, 'session', session)
+    monkeypatch.setattr(watch, 'version', version)
+    monkeypatch.setattr(watch, 'installed_apps', installed)
+    with pytest.raises(SystemExit) as e:
+        cli.main(['apps', 'list', '--catalog', str(catalog)])
+    assert e.value.code == 0
+    out = capsys.readouterr().out
+    assert 'Other apps: stopwatch (100 bytes)' in out
+    room = [line for line in out.splitlines() if line.startswith('Room:')][0]
+    used = int(room.split()[1])
+    assert room == f'Room: {used} of 4096 bytes used, {4096 - used} free'
+
+
+@pytest.mark.parametrize('restart', [False, True])
+def test_session_resumes_only_a_watch_that_stays(monkeypatch, restart):
+    # Writing the apps restarts the watch: resuming it then fails with
+    # "The watch disconnected", though all went well
+    import argparse
+    import asyncio
+    from wasptool import ble, repl as repl_module, watch
+    log = []
+
+    class Console:
+        connected = True
+
+        async def close(self):
+            log.append('close')
+
+    async def connect(*a):
+        return Console()
+
+    async def enter(self):
+        pass
+
+    async def start(self, code):
+        log.append(code.splitlines()[-1])
+        raise ConnectionError('The watch disconnected')
+
+    async def resume(repl):
+        log.append('resume')
+    monkeypatch.setattr(ble, 'connect', connect)
+    monkeypatch.setattr(repl_module.Repl, 'enter', enter)
+    monkeypatch.setattr(repl_module.Repl, 'start', start)
+    monkeypatch.setattr(watch, 'resume', resume)
+
+    async def run():
+        args = argparse.Namespace(device=None, retries=1, timeout=1, verbose=False)
+        async with cli.session(args) as repl:
+            if restart:
+                await watch.reset(repl)
+    asyncio.run(run())
+    assert log == (['machine.reset()', 'close'] if restart else ['resume', 'close'])
